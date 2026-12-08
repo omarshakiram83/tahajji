@@ -533,7 +533,17 @@ function fitCards(){
       const lg = document.getElementById('logo'), lgW = lg.offsetWidth ? lg.offsetWidth + 0.008 * innerWidth : 0;
       const pad = Math.max(ls.offsetWidth + lgW, sd.offsetWidth) + gapPx;
       ttl.style.paddingInline = pad + 'px'; ttl.style.paddingTop = '0px';
-    } else {   // phone, portrait: lesson label, then the lesson title, then the controls
+      ttl.style.fontSize = '';   // a long title shrinks until it fits between the lesson label and the controls
+      ttl.style.minWidth = '0'; let avail = top.clientWidth - 2 * pad;
+      const wide0 = Math.max(...[...ttl.querySelectorAll('.main, .sub')].map(e => e.getBoundingClientRect().width));
+      if (wide0 > avail) {   // not enough room centred on the page: use the whole space between the label and the controls
+        const R = ls.offsetWidth + lgW + gapPx, L = (getComputedStyle(sd).display !== 'none' && sd.offsetWidth ? sd.getBoundingClientRect().right - top.getBoundingClientRect().left : 0) + gapPx;
+        ttl.style.paddingRight = R + 'px'; ttl.style.paddingLeft = L + 'px'; avail = top.clientWidth - R - L;
+      } let fs = parseFloat(getComputedStyle(ttl).fontSize);
+      const wide = () => Math.max(...[...ttl.querySelectorAll('.main, .sub')].map(e => e.getBoundingClientRect().width));
+      while (wide() > avail && fs > 12) { fs *= 0.95; ttl.style.fontSize = fs + 'px'; }
+    } else {
+      ttl.style.fontSize = '';   // phone, portrait: lesson label, then the lesson title, then the controls
       const lg = document.getElementById('logo'), mn = ttl.querySelector('.main'), cn = document.getElementById('cnt');
       ttl.style.paddingInline = '0px'; ttl.style.paddingTop = '0px'; ttl.style.paddingBottom = '0px';
       const keep = cn.textContent; cn.textContent = '٨٨ / ٨٨';          // room the counter needs while a square is selected
