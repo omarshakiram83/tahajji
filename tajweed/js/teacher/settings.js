@@ -1,5 +1,6 @@
 import { h, toast, errToast } from '../core/ui.js';
 import { sb, q, rpc, state, loadProfile } from '../core/sb.js';
+import { doSignOut } from '../app.js';
 
 export async function settings(main) {
   const name = h('input.input', { value: state.profile.full_name });
@@ -17,5 +18,6 @@ export async function settings(main) {
       h('li', 'من شاشة الدخول: «نسيت كلمة المرور؟» يصلك رابط على بريدك.'),
       h('li', 'من إدارة المشروع (Supabase): Authentication ← Users ← اختر حسابك ← Send password recovery.'),
       h('li', 'أو من SQL Editor: ', h('code', { dir: 'ltr' }, "select admin_reset_teacher_password('بريدك', 'كلمة-مؤقتة');"), ' ثم تُطلب منك كلمة جديدة عند الدخول.'))),
+    h('section.panel', h('h2', 'تسجيل الخروج'), h('p.muted', 'سجّل الخروج إذا كنت تستخدم جهازًا مشتركًا أو تريد الدخول بحساب آخر.'), h('button.btn.danger-ghost', { type: 'button', onclick: doSignOut }, '⎋ تسجيل الخروج')),
     h('section.panel', h('h2', 'حول المنصة'), h('p.muted', 'نصوص الآيات بالرسم العثماني من موسوعة القرآن الكريم (QuranEnc) عبر مشروع quran-json (رخصة CC BY-SA 4.0). محتوى الدروس من منهج دبلوم تجويد – المستوى الأول (معهد الداني للقراءات والتجويد). الإيضاحات المكملة مميزة بعلامة «إيضاح مكمّل».')));
 }

@@ -468,3 +468,8 @@ mark.key { background: linear-gradient(180deg, transparent 55%, #f7dc8f 55%); co
 }
 .board-toolbar { padding-bottom: max(.45rem, env(safe-area-inset-bottom)); }
 .board-full .board-toolbar .tb-btn.close { min-width: 84px; height: 44px; font-size: 1rem; }
+/* تسجيل الخروج */
+.signout-btn { background: transparent; color: #f3d9d5; border-color: rgba(255,255,255,.22); margin-top: .2rem; }
+.signout-btn:hover { background: rgba(176,58,46,.85); border-color: transparent; color: #fff; }
+.signout-top { display: none; color: var(--bad); }
+@media (max-width: 900px) { .signout-top { display: inline-flex; } }

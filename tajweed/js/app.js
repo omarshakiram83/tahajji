@@ -1,5 +1,5 @@
 // نقطة البداية: الموجّه، الهيكل العام، حماية الصفحات حسب الدور
-import { h, $, toast, icon } from './core/ui.js';
+import { h, $, toast, icon, confirmDialog } from './core/ui.js';
 import { sb, configured, state, loadProfile, signOut, startRealtime, onState, refreshUnread } from './core/sb.js';
 import * as A from './auth.js';
 
@@ -20,15 +20,26 @@ function shell(role, active, content) {
   const items = nav.map(([href, ic, label]) => h('a.nav-item' + (active === href ? '.on' : ''), { href }, icon(ic), h('span', label), ic === 'bell' ? badge : null));
   const side = h('aside.side', h('div.side-brand', h('div.logo.sm', 'تـ'), h('div', h('b', 'منصة تجويد 1'), h('small', 'المعلم: عمر محمد سعدي'))), h('nav.side-nav', items),
     role === 'teacher' ? h('button.btn.primary.block.start-class', { type: 'button', onclick: startClass }, '▶ بدء الحصة') : null,
-    h('div.side-user', h('span.avatar', (state.profile.full_name || '؟').slice(0, 1)), h('span', state.profile.full_name), h('button.icon-btn', { type: 'button', title: 'تسجيل الخروج', onclick: async () => { await signOut(); go('#/'); } }, '⎋')));
+    h('div.side-user', h('span.avatar', (state.profile.full_name || '؟').slice(0, 1)), h('span', state.profile.full_name)),
+    h('button.btn.block.signout-btn', { type: 'button', onclick: doSignOut }, '⎋ تسجيل الخروج'));
   const top = h('header.topbar', h('button.icon-btn.menu-btn', { type: 'button', 'aria-label': 'القائمة', onclick: () => document.body.classList.toggle('nav-open') }, '☰'),
-    h('b.top-title', 'منصة تجويد 1'), h('a.icon-btn.bell', { href: role === 'teacher' ? '#/t/notifications' : '#/s/notifications', 'aria-label': 'الإشعارات' }, '🔔', badge.cloneNode(true)));
+    h('b.top-title', 'منصة تجويد 1'), h('a.icon-btn.bell', { href: role === 'teacher' ? '#/t/notifications' : '#/s/notifications', 'aria-label': 'الإشعارات' }, '🔔', badge.cloneNode(true)),
+    h('button.btn.sm.signout-top', { type: 'button', onclick: doSignOut, 'aria-label': 'تسجيل الخروج' }, '⎋ خروج'));
   const main = h('main.main', content);
+  // تجاهل العناصر الفارغة (null) حتى لا تظهر كلمة «null» في الصفحات
+  main.replaceChildren = (...k) => Element.prototype.replaceChildren.apply(main, k.flat().filter(x => x != null && x !== false));
   const off = onState((t, v) => { if (t === 'unread') document.querySelectorAll('.badge').forEach(b => { b.hidden = !v; b.textContent = v; }); });
   shell.cleanup && shell.cleanup(); shell.cleanup = off;
   root.replaceChildren(h('div.layout.role-' + role, side, h('div.content', top, main), h('div.scrim', { onclick: () => document.body.classList.remove('nav-open') })));
   document.body.classList.remove('nav-open');
   return main;
+}
+// تسجيل الخروج من الحساب (مع تأكيد) — متاح في القائمة الجانبية والشريط العلوي وصفحة الإعدادات
+export async function doSignOut() {
+  if (!await confirmDialog('هل تريد تسجيل الخروج من حسابك؟', { okLabel: 'تسجيل الخروج' })) return;
+  try { await signOut(); } catch (e) { console.error(e); }
+  try { localStorage.removeItem('tajweed-auth'); } catch {}
+  go('#/');
 }
 export function startClass() {
   const w = window.open(location.pathname + '#/present', 'tajweed-present', 'popup=yes,width=1280,height=800');
