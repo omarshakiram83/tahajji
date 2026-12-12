@@ -37,13 +37,17 @@ export function assignmentRow(a) {
 }
 
 export async function lessonsList(main) {
-  const [lessons, prog] = await Promise.all([loadLessons('tajweed1'), q(sb.from('lesson_progress').select('lesson_key,status'))]);
+  // العناوين وحالة الفتح من الخادم؛ المحتوى لا يُرسل إلا للدروس المفتوحة
+  const [lessons, prog] = await Promise.all([rpc('student_lessons'), q(sb.from('lesson_progress').select('lesson_key,status'))]);
   const done = new Set(prog.map(p => p.lesson_key));
-  main.replaceChildren(h('div.page-head', h('h1', 'الدروس')), h('p.muted', 'افتح أي درس لمراجعته شريحةً شريحة. استخدم الأسهم أو انقر على الشريحة لإظهار الخطوة التالية.'),
-    h('div.cards-grid', lessons.map((L, i) => h('div.card.lesson-card' + (done.has(L.key) ? '.done' : ''),
-      h('div.lesson-num', String(i + 1)), h('b', L.title), h('small', done.has(L.key) ? '✓ تمت دراسته' : 'لم يُدرس بعد'),
-      h('div.row-actions', h('a.btn.primary.sm', { href: '#/s/lesson/' + L.key }, '▶ افتح الدرس'),
-        done.has(L.key) ? null : h('button.btn.sm', { type: 'button', onclick: async e => { try { await q(sb.from('lesson_progress').insert({ student_id: state.profile.id, lesson_key: L.key, status: 'completed' })); toast('بارك الله فيك ✓'); lessonsList(main); } catch (er) { errToast(er); } } }, '✓ أنهيت دراسته'))))));
+  const openCount = lessons.filter(L => L.is_open).length;
+  main.replaceChildren(h('div.page-head', h('h1', 'الدروس')),
+    h('p.muted', openCount ? 'افتح أي درس مفتوح لمراجعته شريحةً شريحة. الدروس المقفلة 🔒 يفتحها المعلم عند شرحها في الحصة.' : 'لم يُفتح أي درس بعد. تُفتح الدروس عندما يشرحها المعلم في الحصة، وسيصلك إشعار.'),
+    h('div.cards-grid', lessons.map((L, i) => h('div.card.lesson-card' + (done.has(L.key) ? '.done' : '') + (L.is_open ? '' : '.locked'),
+      h('div.lesson-num', L.is_open ? String(i + 1) : '🔒'), h('b', L.title),
+      h('small', !L.is_open ? 'مغلق — يفتحه المعلم' : done.has(L.key) ? '✓ تمت دراسته' : 'مفتوح'),
+      L.is_open ? h('div.row-actions', h('a.btn.primary.sm', { href: '#/s/lesson/' + L.key }, '▶ افتح الدرس'),
+        done.has(L.key) ? null : h('button.btn.sm', { type: 'button', onclick: async e => { try { await q(sb.from('lesson_progress').insert({ student_id: state.profile.id, lesson_key: L.key, status: 'completed' })); toast('بارك الله فيك ✓'); lessonsList(main); } catch (er) { errToast(er); } } }, '✓ أنهيت دراسته')) : null))));
 }
 
 export async function grades(main) {

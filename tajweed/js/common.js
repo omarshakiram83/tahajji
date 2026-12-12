@@ -2,7 +2,7 @@
 import { h, toast, errToast, fdt, ago, empty, loading } from './core/ui.js';
 import { sb, q, state, refreshUnread, signedUrl, download, onState } from './core/sb.js';
 
-const KIND_IC = { submitted: '📥', resubmitted: '🔁', quiz_done: '✅', recording: '🎙', new_assignment: '📝', due_soon: '⏰', graded: '🏅', returned: '↩', feedback: '💬', reviewed: '👂', redo: '🔁' };
+const KIND_IC = { submitted: '📥', resubmitted: '🔁', quiz_done: '✅', recording: '🎙', new_assignment: '📝', due_soon: '⏰', graded: '🏅', returned: '↩', feedback: '💬', reviewed: '👂', redo: '🔁', lesson_open: '🔓' };
 export async function notifications(main) {
   const list = h('div.list');
   const markAll = h('button.btn', { type: 'button', onclick: async () => { await sb.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null).eq('user_id', state.profile.id); await refreshUnread(); load(); } }, '✓ تعليم الكل كمقروء');

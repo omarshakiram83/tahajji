@@ -475,3 +475,8 @@ mark.key { background: linear-gradient(180deg, transparent 55%, #f7dc8f 55%); co
 @media (max-width: 900px) { .signout-top { display: inline-flex; } }
 .app-ver { color: #8fb0aa; font-size: .7rem; text-align: center; direction: ltr; }
 .app-ver.land { display: block; color: var(--muted); margin-top: .6rem; }
+/* الدروس المقفلة */
+.lesson-card.locked { opacity: .62; background: var(--surface-2); }
+.lesson-card.locked .lesson-num { background: #eee6d6; }
+.locked-msg { text-align: center; background: #fffdf8; border-radius: 18px; padding: 2.5rem 1.5rem; max-width: 520px; box-shadow: 0 10px 40px rgba(0,0,0,.12); }
+.locked-msg .lock-ic { font-size: 3rem; } .locked-msg h2 { margin: .4rem 0; } .locked-msg p { color: var(--muted); margin: 0; }

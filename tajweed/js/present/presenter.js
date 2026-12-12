@@ -53,8 +53,19 @@ export async function mountPresenter(root, { mode = 'teacher', lessonKey } = {})
 
   // ---------- التنقل ----------
   function openLesson(key, pos) {
-    const row = lessons.find(l => l.key === key) || lessons[0];
-    if (!row) { stage.replaceChildren(h('div.empty', 'لا توجد دروس')); return; }
+    const found = lessons.find(l => l.key === key);
+    if (!teacher && key && key === lessonKey && !found) {
+      cur = null; flat = []; titleEl.textContent = '';
+      stage.replaceChildren(h('div.locked-msg', h('div.lock-ic', '🔒'), h('h2', 'هذا الدرس مغلق'), h('p', 'يفتحه المعلم عند شرحه في الحصة، وسيصلك إشعار عند فتحه.')));
+      return;
+    }
+    const row = found || lessons[0];
+    if (!row) { cur = null; flat = []; stage.replaceChildren(h('div.locked-msg', h('div.lock-ic', teacher ? '📭' : '🔒'), h('h2', teacher ? 'لا توجد دروس' : 'لا توجد دروس مفتوحة بعد'), teacher ? null : h('p', 'تُفتح الدروس عندما يشرحها المعلم في الحصة.'))); return; }
+    // فتح الدرس للطلاب تلقائيًا عندما يعرضه المعلم
+    if (teacher && sb && row.is_open === false) {
+      row.is_open = true;
+      sb.from('lessons').update({ is_open: true }).eq('key', row.key).then(({ error }) => { if (error) { row.is_open = false; console.error(error); } else toast('🔓 فُتح درس «' + row.title + '» للطلاب'); });
+    }
     closeAnnotate(); annStore = JSON.parse(localStorage.getItem(LS + '-ann-' + row.key) || '{}');
     cur = row; flat = flatten(row.lesson);
     const p = pos || saved.pos[row.key] || { slide: 0, step: 0 };
@@ -85,8 +96,8 @@ export async function mountPresenter(root, { mode = 'teacher', lessonKey } = {})
     if (scroll && shown > 0) frags[shown - 1].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     persist();
   }
-  function next() { if (shown < frags.length) { shown++; applyFrags(); } else if (si < flat.length - 1) show(si + 1, 0); else toast('نهاية الدرس'); }
-  function prev() { if (shown > 0) { shown--; applyFrags(); } else if (si > 0) { show(si - 1, 999); } }
+  function next() { if (!cur) return; if (shown < frags.length) { shown++; applyFrags(); } else if (si < flat.length - 1) show(si + 1, 0); else toast('نهاية الدرس'); }
+  function prev() { if (!cur) return; if (shown > 0) { shown--; applyFrags(); } else if (si > 0) { show(si - 1, 999); } }
   function revealAll() { shown = frags.length; applyFrags(false); }
   function setZoom(z) { prefs.zoom = Math.max(0.6, Math.min(2.2, +z.toFixed(2))); stage.style.setProperty('--zoom', prefs.zoom); persist(); }
   function fullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else (app.requestFullscreen || app.webkitRequestFullscreen || (() => {})).call(app); }

@@ -7,17 +7,19 @@ export async function lessons(main) {
   let rows = await q(sb.from('lessons').select('*').eq('course_id', 'tajweed1').order('sort'));
   const list = h('div.list');
   main.replaceChildren(h('div.page-head', h('h1', 'الدروس'), h('div.btn-row', h('button.btn', { type: 'button', onclick: addLesson }, '＋ درس جديد'), h('a.btn.primary', { href: '#', onclick: e => { e.preventDefault(); window.open(location.pathname + '#/present', 'tajweed-present', 'popup=yes,width=1280,height=800'); } }, '▶ وضع العرض'))),
-    h('p.muted', 'رتّب الدروس بالأسهم، وأخفِ ما لا تريد ظهوره للطلاب، وعدّل محتوى أي درس. التعديل يُنشئ نسخة مخصصة يمكنك إرجاعها للأصل في أي وقت.'), list);
+    h('p.muted', 'الدروس مغلقة على الطلاب حتى تفتحها. يُفتح الدرس تلقائيًا عندما تعرضه في الحصة (▶ عرض أو «بدء الحصة»)، ويمكنك فتحه أو إغلاقه يدويًا بزر 🔒/🔓. كما يمكنك ترتيب الدروس وتعديل محتواها.'),
+    h('div.btn-row', h('button.btn.sm', { type: 'button', onclick: () => setAll(false) }, '🔒 إغلاق كل الدروس'), h('button.btn.sm', { type: 'button', onclick: () => setAll(true) }, '🔓 فتح كل الدروس')), list);
   function draw() {
     list.replaceChildren(...rows.map((r, i) => {
       const L = resolveLesson(r); const n = flatten(L).length;
       return h('div.row-card' + (r.hidden ? '.dim' : ''), h('span.lesson-ic', L.icon || '📖'),
-        h('div.grow', h('b', `${i + 1}. ${r.title}`), h('small', `${n} شريحة` + (r.custom_markup ? ' • محتوى مخصص' : r.builtin ? ' • من المنهج' : '') + (r.hidden ? ' • مخفي عن الطلاب' : ''))),
+        h('div.grow', h('b', `${i + 1}. ${r.title}`), h('small', `${n} شريحة` + (r.custom_markup ? ' • محتوى مخصص' : r.builtin ? ' • من المنهج' : '') + (r.hidden ? ' • مخفي عن الطلاب' : '') + (r.is_open ? ' • 🔓 مفتوح للطلاب' : ' • 🔒 مغلق على الطلاب'))),
         h('div.row-actions',
           h('button.icon-btn', { type: 'button', title: 'لأعلى', onclick: () => move(i, -1) }, '▲'), h('button.icon-btn', { type: 'button', title: 'لأسفل', onclick: () => move(i, 1) }, '▼'),
           h('button.btn.sm', { type: 'button', onclick: () => window.open(location.pathname + '#/present/' + r.key, 'tajweed-present', 'popup=yes,width=1280,height=800') }, '▶ عرض'),
           h('a.btn.sm', { href: '#/t/lesson-edit/' + r.key }, '✎ تعديل'),
           h('button.btn.sm', { type: 'button', onclick: () => rename(r) }, 'إعادة تسمية'),
+          h('button.btn.sm' + (r.is_open ? '.ok' : '.warn'), { type: 'button', title: r.is_open ? 'الطلاب يستطيعون فتح هذا الدرس — اضغط لإغلاقه' : 'الدرس مغلق على الطلاب — اضغط لفتحه', onclick: () => toggleOpen(r) }, r.is_open ? '🔓 مفتوح للطلاب' : '🔒 مغلق'),
           h('button.btn.sm', { type: 'button', onclick: () => toggleHide(r) }, r.hidden ? '👁 إظهار' : '🙈 إخفاء'),
           r.builtin ? null : h('button.btn.sm.danger-ghost', { type: 'button', onclick: () => del(r) }, '🗑')));
     }));
@@ -29,6 +31,8 @@ export async function lessons(main) {
     try { await Promise.all(rows.map((r, k) => r.sort !== k + 1 ? q(sb.from('lessons').update({ sort: k + 1 }).eq('key', r.key)).then(() => r.sort = k + 1) : null)); } catch (e) { errToast(e); }
   }
   async function rename(r) { const t = await promptDialog('اسم الدرس', { value: r.title }); if (!t) return; await q(sb.from('lessons').update({ title: t.trim() }).eq('key', r.key)); r.title = t.trim(); draw(); }
+  async function toggleOpen(r) { try { await q(sb.from('lessons').update({ is_open: !r.is_open }).eq('key', r.key)); r.is_open = !r.is_open; toast(r.is_open ? '🔓 فُتح الدرس للطلاب' : '🔒 أُغلق الدرس'); draw(); } catch (e) { errToast(e); } }
+  async function setAll(open) { if (!await confirmDialog(open ? 'فتح كل الدروس للطلاب؟' : 'إغلاق كل الدروس على الطلاب؟')) return; try { await q(sb.from('lessons').update({ is_open: open }).eq('course_id', 'tajweed1')); rows.forEach(r => r.is_open = open); draw(); toast('تم ✓'); } catch (e) { errToast(e); } }
   async function toggleHide(r) { await q(sb.from('lessons').update({ hidden: !r.hidden }).eq('key', r.key)); r.hidden = !r.hidden; draw(); }
   async function del(r) { if (!await confirmDialog('حذف الدرس «' + r.title + '»؟', { danger: true, okLabel: 'حذف' })) return; await q(sb.from('lessons').delete().eq('key', r.key)); rows = rows.filter(x => x !== r); draw(); }
   async function addLesson() {

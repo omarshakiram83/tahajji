@@ -16,7 +16,7 @@ export async function loadLessons(courseId = 'tajweed1', { includeHidden = false
   let rows = [];
   if (sb) { const { data } = await sb.from('lessons').select('*').eq('course_id', courseId).order('sort'); rows = data || []; }
   const cur = CURRICULA[courseId];
-  if (!rows.length && cur) rows = cur.lessons.map((l, i) => ({ key: l.key, title: l.title, sort: i + 1, hidden: false, builtin: true }));
+  if (!rows.length && cur && !sb) rows = cur.lessons.map((l, i) => ({ key: l.key, title: l.title, sort: i + 1, hidden: false, builtin: true }));
   return rows.filter(r => includeHidden || !r.hidden).map(r => ({ ...r, lesson: resolveLesson(r) }));
 }
 export function resolveLesson(row) {
