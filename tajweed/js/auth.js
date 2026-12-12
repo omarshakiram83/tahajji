@@ -11,7 +11,7 @@ export function landing(root) {
     h('div.portal-choice',
       h('a.portal', { href: '#/login/teacher' }, h('span.portal-ic', '👳'), h('b', 'بوابة المعلم'), h('small', 'إدارة الدروس والطلاب والواجبات')),
       h('a.portal', { href: '#/login/student' }, h('span.portal-ic', '📖'), h('b', 'بوابة الطالب'), h('small', 'دروسي وواجباتي وتسجيلاتي'))),
-    h('p.ayah-foot', { html: '﴿<span class="qf">وَرَتِّلِ ٱلۡقُرۡءَانَ تَرۡتِيلًا</span>﴾' }))));
+    h('p.ayah-foot', { html: '﴿<span class="qf">وَرَتِّلِ ٱلۡقُرۡءَانَ تَرۡتِيلًا</span>﴾' }), h('small.app-ver.land', 'الإصدار ' + (window.TAJWEED_VERSION || '')))));
 }
 
 export function teacherLogin(root, go) {

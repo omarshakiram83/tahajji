@@ -21,7 +21,8 @@ function shell(role, active, content) {
   const side = h('aside.side', h('div.side-brand', h('div.logo.sm', 'تـ'), h('div', h('b', 'منصة تجويد 1'), h('small', 'المعلم: عمر محمد سعدي'))), h('nav.side-nav', items),
     role === 'teacher' ? h('button.btn.primary.block.start-class', { type: 'button', onclick: startClass }, '▶ بدء الحصة') : null,
     h('div.side-user', h('span.avatar', (state.profile.full_name || '؟').slice(0, 1)), h('span', state.profile.full_name)),
-    h('button.btn.block.signout-btn', { type: 'button', onclick: doSignOut }, '⎋ تسجيل الخروج'));
+    h('button.btn.block.signout-btn', { type: 'button', onclick: doSignOut }, '⎋ تسجيل الخروج'),
+    h('small.app-ver', 'الإصدار ' + (window.TAJWEED_VERSION || '')));
   const top = h('header.topbar', h('button.icon-btn.menu-btn', { type: 'button', 'aria-label': 'القائمة', onclick: () => document.body.classList.toggle('nav-open') }, '☰'),
     h('b.top-title', 'منصة تجويد 1'), h('a.icon-btn.bell', { href: role === 'teacher' ? '#/t/notifications' : '#/s/notifications', 'aria-label': 'الإشعارات' }, '🔔', badge.cloneNode(true)),
     h('button.btn.sm.signout-top', { type: 'button', onclick: doSignOut, 'aria-label': 'تسجيل الخروج' }, '⎋ خروج'));
