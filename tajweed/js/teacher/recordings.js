@@ -1,6 +1,7 @@
-import { h, toast, errToast, fdt, ago, empty, fmtTime, promptDialog } from '../core/ui.js';
+import { h, modal, toast, errToast, fdt, ago, empty, fmtTime, promptDialog } from '../core/ui.js';
 import { sb, q, signedUrl, upload, uid, onState } from '../core/sb.js';
 import { audioPlayer, recorderWidget, extFor } from '../core/recorder.js';
+import { waButton, phonesOf, WA_TEXT } from '../core/wa.js';
 
 const ST = { new: ['جديد', 'warn'], reviewed: ['تمت المراجعة', 'ok'], redo: ['مطلوب إعادة', 'bad'] };
 export const RULES = ['مخارج الحروف', 'الغنة', 'أحكام النون الساكنة والتنوين', 'أحكام الميم الساكنة', 'المدود', 'القلقلة', 'التفخيم والترقيق', 'الوقف والابتداء'];
@@ -67,6 +68,10 @@ export async function reviewRecording(main, id) {
       }
       await q(sb.from('recordings').update({ status, teacher_comment: comment.value.trim() || null, rating }).eq('id', id));
       toast(status === 'redo' ? 'تم طلب إعادة القراءة ✓' : 'تم إرسال المراجعة ✓');
+      const title = r.title || r.assignment?.title || 'التسجيل';
+      const ph = (await phonesOf([r.student_id]))[r.student_id];
+      modal(status === 'redo' ? 'تم طلب الإعادة ✓' : 'تمت المراجعة ✓', h('div', h('p', 'هل تريد إبلاغ الطالب عبر واتساب أيضًا؟'),
+        h('p', waButton(ph, r.profiles?.full_name, status === 'redo' ? WA_TEXT.recRedo(title) : WA_TEXT.recReviewed(title)))));
     } catch (e) { errToast(e); }
   }
 }

@@ -1,8 +1,9 @@
 // لوحة متابعة الطالب + تقرير PDF
-import { h, toast, errToast, fdt, fd, ago, empty, ring, pct, KIND_LABEL, STATUS_LABEL } from '../core/ui.js';
+import { h, modal, toast, errToast, fdt, fd, ago, empty, ring, pct, KIND_LABEL, STATUS_LABEL } from '../core/ui.js';
 import { sb, q, rpc, upload, uid } from '../core/sb.js';
 import { recorderWidget, extFor } from '../core/recorder.js';
 import { RULES } from './recordings.js';
+import { waButton, phonesOf, WA_TEXT } from '../core/wa.js';
 
 export async function studentReport(main, sid) {
   const [sum, lessons, progress, attempts, recs, feedback, att] = await Promise.all([
@@ -55,7 +56,10 @@ export async function studentReport(main, sid) {
       let audio_path = null;
       if (rec.blob) { audio_path = `${sid}/replies/${uid()}.${extFor(rec.mime)}`; await upload('recordings', audio_path, rec.blob, rec.mime); }
       await q(sb.from('feedback').insert({ student_id: sid, kind: audio_path ? 'audio' : 'text', body: note.value.trim() || null, audio_path }));
-      toast('تم الإرسال ✓'); studentReport(main, sid);
+      toast('تم الإرسال ✓'); await studentReport(main, sid);
+      const ph = (await phonesOf([sid]))[sid];
+      const nm = (await q(sb.from('profiles').select('full_name').eq('id', sid).single())).full_name;
+      modal('تم إرسال الملاحظة ✓', h('div', h('p', 'هل تريد إبلاغ الطالب عبر واتساب أيضًا؟'), h('p', waButton(ph, nm, WA_TEXT.note()))));
     } catch (e) { errToast(e); }
   }
 }

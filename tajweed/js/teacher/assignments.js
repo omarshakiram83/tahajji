@@ -1,5 +1,6 @@
 import { h, toast, errToast, modal, confirmDialog, empty, fdt, ago, toLocalInput, KIND_LABEL, TYPE_LABEL, STATUS_LABEL } from '../core/ui.js';
 import { sb, q, rpc } from '../core/sb.js';
+import { waButton, phonesOf, WA_TEXT } from '../core/wa.js';
 import { questionEditor, blankQuestion, validateQuestion, toItem, keyText } from './qedit.js';
 
 export async function assignments(main) {
@@ -114,6 +115,7 @@ export async function results(main, id) {
     q(sb.from('assignment_targets').select('student_id, profiles(full_name)').eq('assignment_id', id)),
     q(sb.from('attempts').select('*').eq('assignment_id', id).order('number', { ascending: false })),
     q(sb.from('assignment_items').select('*, assignment_keys(answer)').eq('assignment_id', id).order('position'))]);
+  const phones = await phonesOf(targets.map(t => t.student_id));
   const rows = targets.map(t => { const at = attempts.filter(x => x.student_id === t.student_id); return { name: t.profiles?.full_name, sid: t.student_id, last: at[0], all: at }; });
   main.replaceChildren(
     h('div.page-head', h('div', h('h1', a.title), h('p.muted', `${KIND_LABEL[a.kind]} • ${a.total_points} درجة • ${a.due_at ? 'التسليم ' + fdt(a.due_at) : 'بدون موعد'} • ${a.published ? 'منشور' : 'مسودة'}`)),
@@ -121,6 +123,9 @@ export async function results(main, id) {
         a.published ? null : h('button.btn.primary', { type: 'button', onclick: async () => { try { await rpc('publish_assignment', { p_assignment: id }); toast('تم النشر ✓'); results(main, id); } catch (e) { errToast(e); } } }, '🚀 نشر'),
         h('button.btn.danger-ghost', { type: 'button', onclick: async () => { if (await confirmDialog('حذف الواجب مع كل الإجابات؟', { danger: true, okLabel: 'حذف' })) { await q(sb.from('assignments').delete().eq('id', id)); location.hash = '#/t/assignments'; } } }, '🗑 حذف'))),
     a.description ? h('p.panel', a.description) : null,
+    a.published && rows.length ? h('section.panel.wa-panel', h('h2', '💬 إبلاغ الطلاب عبر واتساب'),
+      h('p.muted', 'اضغط الزر فيفتح واتساب برسالة جاهزة فيها رابط الدخول، ثم اضغط «إرسال» في واتساب.'),
+      h('div.btn-row', rows.map(r => waButton(phones[r.sid], r.name, WA_TEXT.newAssignment(a), '💬 أبلغ ' + r.name + ' بالواجب')))) : null,
     h('section.panel', h('h2', 'حالة الطلاب'), rows.length ? h('table.tbl.full', h('thead', h('tr', ['الطالب', 'الحالة', 'المحاولات', 'الدرجة', 'التسليم', ''].map(x => h('th', x)))),
       h('tbody', rows.map(r => h('tr', h('td', r.name), h('td', h('span.pill.st-' + (r.last?.status || 'none'), r.last ? STATUS_LABEL[r.last.status] : 'لم يبدأ')),
         h('td', String(r.all.length)), h('td', r.last?.total_score != null ? `${r.last.total_score} / ${a.total_points}` : (r.last?.auto_score != null ? `تلقائي: ${r.last.auto_score}` : '—')),

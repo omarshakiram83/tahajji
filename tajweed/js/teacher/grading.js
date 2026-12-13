@@ -1,7 +1,8 @@
-import { h, toast, errToast, fdt, TYPE_LABEL, STATUS_LABEL, AUTO_TYPES } from '../core/ui.js';
+import { h, modal, toast, errToast, fdt, TYPE_LABEL, STATUS_LABEL, AUTO_TYPES } from '../core/ui.js';
 import { sb, q, rpc, signedUrl } from '../core/sb.js';
 import { keyText, answerText } from './qedit.js';
 import { audioPlayer } from '../core/recorder.js';
+import { waButton, phonesOf, WA_TEXT } from '../core/wa.js';
 
 export async function grading(main, attemptId) {
   const t = await q(sb.from('attempts').select('*, profiles(full_name), assignment:assignments(*)').eq('id', attemptId).single());
@@ -10,6 +11,9 @@ export async function grading(main, attemptId) {
     q(sb.from('attempt_answers').select('*').eq('attempt_id', attemptId)),
     q(sb.from('attempts').select('id,number,status').eq('assignment_id', t.assignment_id).eq('student_id', t.student_id).order('number'))]);
   const A = t.assignment;
+  const phone = (await phonesOf([t.student_id]))[t.student_id];
+  const sName = t.profiles?.full_name;
+  const waFor = (st, total) => st === 'returned' ? WA_TEXT.returned(A.title) : WA_TEXT.graded(A.title, total, A.total_points);
   const byItem = Object.fromEntries(answers.map(a => [a.item_id, a]));
   const edits = {};
   const totalEl = h('b');
@@ -44,8 +48,10 @@ export async function grading(main, attemptId) {
       h('div.btn-row',
         h('button.btn', { type: 'button', onclick: () => save(null) }, '💾 حفظ الدرجات'),
         h('button.btn.primary', { type: 'button', onclick: () => save('graded') }, '📤 اعتماد وإرسال النتيجة للطالب'),
-        h('button.btn.warn', { type: 'button', onclick: () => save('returned') }, '↩ إعادة الواجب للطالب للتصحيح'))));
+        h('button.btn.warn', { type: 'button', onclick: () => save('returned') }, '↩ إعادة الواجب للطالب للتصحيح'),
+        ['graded', 'returned'].includes(t.status) ? waButton(phone, sName, waFor(t.status, t.total_score), '💬 أبلغه عبر واتساب') : null)));
   recalc();
+  let lastTotal = null;
   async function save(status) {
     try {
       for (const [itemId, e] of Object.entries(edits)) {
@@ -53,7 +59,8 @@ export async function grading(main, attemptId) {
         if (byItem[itemId]) await q(sb.from('attempt_answers').update(patch).eq('id', byItem[itemId].id));
         else await q(sb.from('attempt_answers').insert({ attempt_id: attemptId, item_id: itemId, answer: {}, ...patch }));
       }
-      if (status) { const total = await rpc('finalize_attempt', { p_attempt: attemptId, p_status: status, p_feedback: overall.value.trim() || null }); toast(status === 'graded' ? `تم إرسال النتيجة (${total}) ✓` : 'أُعيد الواجب للطالب ✓'); location.hash = '#/t/results/' + t.assignment_id; }
+      if (status) { const total = await rpc('finalize_attempt', { p_attempt: attemptId, p_status: status, p_feedback: overall.value.trim() || null }); lastTotal = total; toast(status === 'graded' ? `تم إرسال النتيجة (${total}) ✓` : 'أُعيد الواجب للطالب ✓'); const showWa = () => modal(status === 'graded' ? 'تم إرسال النتيجة ✓' : 'أُعيد الواجب ✓', h('div', h('p', 'وصل التنبيه للطالب داخل المنصة. هل تريد إبلاغه عبر واتساب أيضًا؟'), h('p', waButton(phone, sName, waFor(status, lastTotal), '💬 أرسل عبر واتساب'))));
+        window.addEventListener('hashchange', () => setTimeout(showWa, 400), { once: true }); location.hash = '#/t/results/' + t.assignment_id; }
       else { await q(sb.from('attempts').update({ teacher_feedback: overall.value.trim() || null }).eq('id', attemptId)); toast('تم الحفظ ✓'); }
     } catch (e) { errToast(e); }
   }

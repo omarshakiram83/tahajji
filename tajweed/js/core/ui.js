@@ -51,7 +51,7 @@ export function arabicError(e) {
 }
 
 export function modal(title, body, { actions = [], wide = false, onClose } = {}) {
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); onClose && onClose(); };
+  const close = () => { if (!wrap.isConnected) return; wrap.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); onClose && onClose(); };
   const onKey = e => { if (e.key === 'Escape') close(); };
   const foot = h('div.modal-foot', actions.map(a => h('button.btn' + (a.cls ? '.' + a.cls : ''), {
     type: 'button', onclick: async () => { if (a.onClick) { const r = await a.onClick(close); if (r === false) return; } close(); }
@@ -60,7 +60,7 @@ export function modal(title, body, { actions = [], wide = false, onClose } = {})
     h('div.modal-head', h('h3', title), h('button.icon-btn', { type: 'button', 'aria-label': 'إغلاق', onclick: close }, '✕')),
     h('div.modal-body', body), actions.length ? foot : null);
   const wrap = h('div.modal-wrap', { onclick: e => { if (e.target === wrap) close(); } }, box);
-  document.body.append(wrap); document.addEventListener('keydown', onKey);
+  document.body.append(wrap); document.addEventListener('keydown', onKey); window.addEventListener('hashchange', close);
   setTimeout(() => { const f = box.querySelector('input,textarea,select'); f && f.focus(); }, 30);
   return { close, box };
 }

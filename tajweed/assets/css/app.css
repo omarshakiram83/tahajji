@@ -480,3 +480,10 @@ mark.key { background: linear-gradient(180deg, transparent 55%, #f7dc8f 55%); co
 .lesson-card.locked .lesson-num { background: #eee6d6; }
 .locked-msg { text-align: center; background: #fffdf8; border-radius: 18px; padding: 2.5rem 1.5rem; max-width: 520px; box-shadow: 0 10px 40px rgba(0,0,0,.12); }
 .locked-msg .lock-ic { font-size: 3rem; } .locked-msg h2 { margin: .4rem 0; } .locked-msg p { color: var(--muted); margin: 0; }
+
+/* واتساب */
+.btn.wa-btn { background: #25D366; border-color: #1fb457; color: #fff; text-decoration: none; }
+.btn.wa-btn:hover { background: #1fb457; }
+.btn.wa-missing { border-style: dashed; color: var(--muted, #777); text-decoration: none; }
+.wa-panel .btn-row { flex-wrap: wrap; gap: .5rem; }
+@media (max-width: 700px) { .main .tbl.full { display: block; overflow-x: auto; max-width: 100%; } .main .panel { min-width: 0; max-width: 100%; } }
