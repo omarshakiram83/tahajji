@@ -1,18 +1,18 @@
 // نقطة البداية: الموجّه، الهيكل العام، حماية الصفحات حسب الدور
 import { h, $, toast, icon, confirmDialog } from './core/ui.js';
-import { sb, configured, state, loadProfile, signOut, startRealtime, onState, refreshUnread } from './core/sb.js';
+import { sb, rpc, configured, state, loadProfile, signOut, startRealtime, onState, refreshUnread } from './core/sb.js';
 import * as A from './auth.js';
 
 const root = document.getElementById('app');
 const go = hash => { if (location.hash === hash) route(); else location.hash = hash; };
 
 const TEACHER_NAV = [
-  ['#/t', 'home', 'الرئيسية'], ['#/t/students', 'users', 'الطلاب'], ['#/t/lessons', 'book', 'الدروس'], ['#/t/assignments', 'tasks', 'الواجبات والاختبارات'],
+  ['#/t', 'home', 'الرئيسية'], ['#/t/students', 'users', 'الطلاب'], ['#/t/chats', 'chat', 'المحادثات'], ['#/t/lessons', 'book', 'الدروس'], ['#/t/assignments', 'tasks', 'الواجبات والاختبارات'],
   ['#/t/recordings', 'mic', 'التسجيلات الصوتية'], ['#/t/bank', 'bank', 'بنك الأسئلة'], ['#/t/attendance', 'cal', 'الحضور'], ['#/t/boards', 'board', 'السبورات المحفوظة'],
   ['#/t/notifications', 'bell', 'الإشعارات'], ['#/t/settings', 'gear', 'الإعدادات']];
 const STUDENT_NAV = [
   ['#/s', 'home', 'الرئيسية'], ['#/s/lessons', 'book', 'الدروس'], ['#/s/assignments', 'tasks', 'واجباتي'], ['#/s/recordings', 'mic', 'تسجيلاتي'],
-  ['#/s/grades', 'chart', 'درجاتي'], ['#/s/feedback', 'note', 'ملاحظات المعلم'], ['#/s/cards', 'card', 'بطاقات الحفظ'], ['#/s/boards', 'board', 'السبورات'], ['#/s/notifications', 'bell', 'الإشعارات']];
+  ['#/s/grades', 'chart', 'درجاتي'], ['#/s/chat', 'chat', 'المحادثة مع المعلم'], ['#/s/feedback', 'note', 'ملاحظات المعلم'], ['#/s/cards', 'card', 'بطاقات الحفظ'], ['#/s/boards', 'board', 'السبورات'], ['#/s/notifications', 'bell', 'الإشعارات']];
 
 function shell(role, active, content) {
   const nav = role === 'teacher' ? TEACHER_NAV : STUDENT_NAV;
@@ -62,6 +62,8 @@ const ROUTES = [
   [/^#\/t\/bank$/, 'teacher', () => import('./teacher/bank.js').then(m => m.bank)],
   [/^#\/t\/attendance$/, 'teacher', () => import('./teacher/attendance.js').then(m => m.attendance)],
   [/^#\/t\/boards$/, 'teacher', () => import('./teacher/boards.js').then(m => m.boards)],
+  [/^#\/t\/chats$/, 'teacher', () => import('./chat.js').then(m => m.chats)],
+  [/^#\/t\/chat\/([\w-]+)$/, 'teacher', () => import('./chat.js').then(m => m.chat), '#/t/chats'],
   [/^#\/t\/notifications$/, 'teacher', () => import('./common.js').then(m => m.notifications)],
   [/^#\/t\/settings$/, 'teacher', () => import('./teacher/settings.js').then(m => m.settings)],
   [/^#\/s$/, 'student', () => import('./student/home.js').then(m => m.home)],
@@ -73,6 +75,7 @@ const ROUTES = [
   [/^#\/s\/feedback$/, 'student', () => import('./student/recordings.js').then(m => m.feedback)],
   [/^#\/s\/cards$/, 'student', () => import('./student/home.js').then(m => m.cards)],
   [/^#\/s\/boards$/, 'student', () => import('./common.js').then(m => m.sharedBoards)],
+  [/^#\/s\/chat$/, 'student', () => import('./chat.js').then(m => m.chat)],
   [/^#\/s\/notifications$/, 'student', () => import('./common.js').then(m => m.notifications)]
 ];
 
@@ -111,6 +114,6 @@ if (sb) sb.auth.onAuthStateChange((ev) => {
   if (ev === 'SIGNED_OUT') { state.profile = null; state.session = null; }
 });
 // المزامنة: عند وصول إشعار جديد نُعلم المستخدم
-onState((t, n) => { if (t === 'notification' && n) toast('🔔 ' + n.title, 'info', 5000); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && state.profile) refreshUnread().catch(() => {}); });
+onState((t, n) => { if (t === 'notification' && n && !(n.kind === 'chat' && location.hash === n.link)) toast('🔔 ' + n.title, 'info', 5000); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.profile) { refreshUnread().catch(() => {}); rpc('touch').catch(() => {}); } });
 route();

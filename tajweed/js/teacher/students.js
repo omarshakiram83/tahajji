@@ -13,7 +13,8 @@ export async function students(main) {
       h('div.grow', h('b', s.full_name), h('small', (s.active ? '🟢 نشط' : '⏸ موقوف') + ' • ' + (s.last_seen_at ? 'آخر دخول ' + ago(s.last_seen_at) : 'لم يدخل بعد')), h('small', { dir: 'ltr' }, s.phone ? '📱 +' + normPhone(s.phone) : ''), !s.phone ? h('small.muted', '📱 لا يوجد رقم واتساب — أضفه من «تعديل»') : null, s.notes ? h('small.muted', s.notes) : null),
       h('div.row-actions',
         h('a.btn.sm', { href: '#/t/student/' + s.id }, '📊 المتابعة'),
-        s.phone ? waButton(s.phone, s.full_name, 'معك المعلم عمر.', '💬 واتساب') : null,
+        h('a.btn.sm', { href: '#/t/chat/' + s.id }, '💬 دردشة'),
+        s.phone ? waButton(s.phone, s.full_name, 'معك المعلم عمر.', '🟢 واتساب') : null,
         h('button.btn.sm', { type: 'button', onclick: () => edit(s) }, '✎ تعديل'),
         h('button.btn.sm', { type: 'button', onclick: () => resetPin(s) }, '🔑 تغيير الرمز'),
         h('button.btn.sm.danger-ghost', { type: 'button', onclick: () => del(s) }, '🗑 حذف')))) : [empty('لا يوجد طلاب بعد. أضف الطالب عامر للبدء.')]));

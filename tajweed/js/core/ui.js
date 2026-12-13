@@ -29,7 +29,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export function icon(name) {
   const s = h('span.ic', { 'aria-hidden': 'true' }); s.textContent = ICONS[name] || '•'; return s;
 }
-const ICONS = { home: '⌂', users: '👥', book: '📖', tasks: '📝', mic: '🎙', bell: '🔔', chart: '📊', bank: '🗂', board: '🖊', cal: '📅', gear: '⚙', out: '⎋', play: '▶', pause: '⏸', stop: '⏹', plus: '＋', edit: '✎', del: '🗑', check: '✓', x: '✕', up: '▲', down: '▼', full: '⛶', star: '★', card: '🃏', clip: '📎', print: '🖨', send: '➤', eye: '👁', back: '→', next: '←', timer: '⏱', note: '💬' };
+const ICONS = { chat: '💬', home: '⌂', users: '👥', book: '📖', tasks: '📝', mic: '🎙', bell: '🔔', chart: '📊', bank: '🗂', board: '🖊', cal: '📅', gear: '⚙', out: '⎋', play: '▶', pause: '⏸', stop: '⏹', plus: '＋', edit: '✎', del: '🗑', check: '✓', x: '✕', up: '▲', down: '▼', full: '⛶', star: '★', card: '🃏', clip: '📎', print: '🖨', send: '➤', eye: '👁', back: '→', next: '←', timer: '⏱', note: '💬' };
 
 let toastBox;
 export function toast(msg, type = 'ok', ms = 3200) {

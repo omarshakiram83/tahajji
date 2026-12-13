@@ -61,6 +61,7 @@ export function startRealtime() {
   refreshUnread();
   // احتياط: تحديث دوري في حال انقطاع الاتصال اللحظي
   pollTimer = setInterval(async () => {
+    if (!document.hidden) rpc('touch').catch(() => {}); // علامة «متصل الآن»
     const before = state.unread; await refreshUnread().catch(() => {});
     if (state.unread > before) emit('notification', null);
   }, 45000);
