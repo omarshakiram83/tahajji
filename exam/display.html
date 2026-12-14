@@ -27,7 +27,7 @@ body{font-family:system-ui,sans-serif}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
 <script src="api.js?v=23d3ad24"></script>
-<script src="frame.js?v=1c22160d"></script>
+<script src="frame.js?v=78e0afaf"></script>
 <script>
 "use strict";
 /* هذه الشاشة ترى بالرمز ما يُعرض فقط: الدرس ورقم المربع. لا اسم ولا درجات ولا بقية الأسئلة. */
@@ -66,7 +66,7 @@ async function apply(d) {
     if (tried !== d.v) { try { sessionStorage.setItem("exam-upd", d.v); } catch (e) {}
       const u = new URL(location.href); u.searchParams.set("u", d.v); location.replace(u.href); return; }
   }
-  const key = JSON.stringify([d.lesson || null, d.marks || [], d.shown ? d.g : -1, d.focus, d.many || [], d.fit]);
+  const key = JSON.stringify([d.lesson || null, d.marks || [], d.shown ? d.g : -1, d.focus, d.many || [], d.fit, d.top]);
   if (key === stateKey) return;
   stateKey = key;
   if (!(d.lesson && /^lesson[\w-]+\.html$/.test(d.lesson))) {
@@ -79,7 +79,9 @@ async function apply(d) {
   const many = Array.isArray(d.many) ? d.many.filter(Number.isInteger) : [];
   if (many.length) c.showMany(many);
   else if (d.shown && Number.isInteger(d.g)) c.showOnly(d.g);
-  else { c.hideOnly(); c.hideMany(); if (Number.isInteger(d.focus) && d.focus >= 0) c.reveal(d.focus); }
+  else { c.hideOnly(); c.hideMany();
+    if (!(c.fitted && c.fitted()) && c.toTop && Number.isInteger(d.top) && d.top >= 0) c.toTop(d.top);   // الدرس الطويل يتبع تمرير الممتحن
+    else if (Number.isInteger(d.focus) && d.focus >= 0) c.reveal(d.focus); }
   frame.classList.add("on"); $("wait").style.display = "none";
 }
 

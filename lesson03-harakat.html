@@ -156,7 +156,7 @@ body.inplace #side{position:absolute; left:2.2vw; top:50%; transform:translateY(
 body.inplace #index{gap:.7vh 1.2vw; inset:var(--top-h,7vh) calc(var(--fr) + 1vw) calc(var(--fr) + .4vh) calc(var(--fr) + 1vw); overflow:hidden;
   grid-template-rows:repeat(var(--rows),minmax(0,1fr))}
 /* long lessons (17): taller rows and the list scrolls inside the frame, so the phrases stay big and clear */
-body.inplace.scroll #index{overflow-y:auto; grid-template-rows:repeat(var(--rows), clamp(64px, 12vh, 130px)) !important; padding-bottom:1vh}
+body.inplace.scroll #index{overflow-y:auto; grid-template-rows:repeat(var(--rows), clamp(84px, 17vh, 190px)) !important; padding-bottom:1vh}
 body.inplace .g{min-height:0; min-width:0}
 body.inplace #index{grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
 body.inplace .g > span{min-height:0}
@@ -324,7 +324,7 @@ layout.forEach(g => {
   const w = typeof g === 'string' ? CFG.cols : g < 0 ? -g : (groups[g][0] && groups[g][0].span) || 1;
   if (typeof g === 'string') { if (colAt) { colAt = 0; } rowTpl.push('auto'); }
   else if (groups[g] && groups[g][0] && groups[g][0].head) { colAt = 0; rowTpl.push(CFG.scroll ? 'clamp(44px, 8vh, 90px)' : 'auto'); }
-  else { if (colAt === 0) rowTpl.push(CFG.scroll ? 'clamp(64px, 12vh, 130px)' : 'minmax(0,1fr)'); colAt = (colAt + w) % CFG.cols; }
+  else { if (colAt === 0) rowTpl.push(CFG.scroll ? 'clamp(84px, 17vh, 190px)' : 'minmax(0,1fr)'); colAt = (colAt + w) % CFG.cols; }
 });
 if (layout.some(g => typeof g === 'string' || (g >= 0 && groups[g][0] && groups[g][0].head))) index.style.setProperty('grid-template-rows', rowTpl.join(' '), 'important');
 layout.forEach(g => {

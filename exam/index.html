@@ -457,7 +457,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
 <script src="api.js?v=23d3ad24"></script>
-<script src="frame.js?v=1c22160d"></script>
+<script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=05806af1"></script>
 <script src="../lessons.js?v=9e08f266"></script>
 <script>
@@ -645,6 +645,7 @@ async function loadPage(file) {
   f.src = "../" + file;
   ctl = await p;
   ctl.setMarks(Array.from(marks[file] || [])); ctl.setPicks(picks);
+  topG = -1; if (ctl.onScroll) ctl.onScroll(g => { if (curPage !== file) return; topG = g; pushDisplay(); });   // شاشة الطالب تتبع تمريرك في الدروس الطويلة
   $("stageLoading").classList.add("hidden");
   focusG = -1; pushDisplay(); renderLessonGrade();
   if (S && S.current_lesson !== file) { S.current_lesson = file; const sid = S.id; persist("lesson", () => api.updateSession(sid, { current_lesson: file })); }
@@ -725,11 +726,11 @@ async function closeWord() {
 /* رقم نسخة البرنامج: إن كانت شاشة الطالب على نسخة أقدم تُحدّث نفسها */
 const APP_VER = ((document.querySelector('script[src*="frame.js"]') || {}).src || "").split("v=")[1] || "";
 /* شاشة الطالب ترى الدرس المفتوح كاملًا، والمربعات المعلَّمة، والكلمة الكبيرة عند الضغطتين */
-let focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [], picksBy = {};   // الكلمات المختارة للعرض، لكل درس على حدة
+let topG = -1, focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [], picksBy = {};   // الكلمات المختارة للعرض، لكل درس على حدة
 function pushDisplay(off) {
   if (!S) return;
   const d = off ? { lesson: null, shown: false, at: Date.now() }
-              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, v: APP_VER, at: Date.now() };
+              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, top: topG, v: APP_VER, at: Date.now() };
   const tk = S.display_token, sid = S.id;
   clearTimeout(dispTimer);
   dispTimer = setTimeout(() => persist("display", () => api.setDisplay(tk, sid, d)), off ? 0 : 120);

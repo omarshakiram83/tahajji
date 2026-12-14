@@ -89,7 +89,7 @@
       requestAnimationFrame(() => many.forEach(g => { const c = C()[g]; if (c) fitCard(c, g, 0.7); }));
     }
     ex.showMany = arr => {
-      ex.hideOnly(); ex.hideMany(); many = arr.filter(g => C()[g]); if (!many.length) return;
+      ex.hideOnly(); ex.hideMany(); unfit(); many = arr.filter(g => C()[g]); if (!many.length) { refit(); return; }
       const ix = document.getElementById('index'); keep(ix);
       many.forEach(g => { const c = C()[g]; keep(c); const sp = c.querySelector(':scope > span'); keep(sp); c.querySelectorAll('img.bk').forEach(keep); c.classList.add('many'); });
       // ترتيب الكلمات كما اختارها الممتحن
@@ -102,17 +102,35 @@
       many = []; document.body.classList.remove('exam-many'); restore(ix); dispatchEvent(new Event('resize'));
     };
     ex.setPicks = arr => { document.querySelectorAll('.g.pick').forEach(c => c.classList.remove('pick')); arr.forEach(g => { const c = C()[g]; if (c) c.classList.add('pick'); }); };
-    /* الدرس كله على الشاشة بلا تمرير (لشاشة الطالب) */
-    let full = false;
-    ex.fullView = on => {
-      if (on === full) return; full = on; const ix = document.getElementById('index'); if (!ix) return;
-      if (on) { if (typeof CFG !== 'undefined' && CFG.scroll) { keep(ix); ex._scroll = true; CFG.scroll = false; document.body.classList.remove('scroll');
-          const t = ix.style.getPropertyValue('grid-template-rows'); if (t) ix.style.setProperty('grid-template-rows', t.replaceAll('clamp(64px, 12vh, 130px)', 'minmax(0,1fr)').replaceAll('clamp(44px, 8vh, 90px)', 'auto'), 'important'); } }
-      else if (ex._scroll) { CFG.scroll = true; document.body.classList.add('scroll'); restore(ix); ex._scroll = false; }
-      dispatchEvent(new Event('resize'));
-    };
+    /* شاشة الطالب: الدرس كله على الشاشة إذا كان التصغير معقولًا، بتصغير متناسب للمربعات والحروف معًا
+       (فلا يخرج الحرف ولا حركته من مربعه). وإن كان الدرس أطول من ذلك بكثير يبقى بحجمه
+       ويتبع موضع تمرير الممتحن. */
+    let full = false, fitted = false;
+    const IX = () => document.getElementById('index');
+    const isScroll = () => typeof CFG !== 'undefined' && CFG.scroll;
+    const MIN_SCALE = 0.5;
+    function unfit() { const ix = IX(); if (!fitted || !ix) return; fitted = false;
+      ['height', 'max-height', 'flex', 'overflow', 'transform', 'transform-origin'].forEach(k => ix.style.removeProperty(k));
+      document.body.style.removeProperty('overflow'); }
+    function refit() {
+      unfit(); const ix = IX();
+      if (!full || !ix || onlyG >= 0 || many.length || !isScroll()) return;
+      const sh = ix.scrollHeight, ch = ix.clientHeight; if (!ch || sh <= ch + 2) return;
+      const sc = ch / sh; ex.scale = sc; if (sc < MIN_SCALE) return;      // طويل جدًا: يبقى بحجمه ويتبع الممتحن
+      ix.style.setProperty('height', sh + 'px', 'important'); ix.style.setProperty('max-height', 'none', 'important'); ix.style.setProperty('flex', 'none', 'important');
+      ix.style.setProperty('overflow', 'visible', 'important'); ix.style.setProperty('transform', 'scale(' + sc + ')', 'important'); ix.style.setProperty('transform-origin', 'top center', 'important');
+      document.body.style.setProperty('overflow', 'hidden', 'important'); fitted = true;
+    }
+    ex.fullView = on => { full = !!on; refit(); };
+    ex.fitted = () => fitted;
+    addEventListener('resize', () => setTimeout(refit, 80));
+    /* موضع التمرير: أول مربع ظاهر في أعلى الدرس */
+    ex.topG = () => { const ix = IX(); if (!ix || !isScroll()) return -1; const t = ix.getBoundingClientRect().top; const cs = C();
+      for (let g = 0; g < cs.length; g++) { const c = cs[g]; if (!c) continue; const r = c.getBoundingClientRect(); if (r.height && r.bottom > t + 4) return g; } return -1; };
+    ex.toTop = g => { const ix = IX(), c = C()[g]; if (!ix || !c || fitted) return; const d = c.getBoundingClientRect().top - ix.getBoundingClientRect().top - 6; ix.scrollTo({ top: ix.scrollTop + d, behavior: 'smooth' }); };
+    ex.onScroll = fn => { const ix = IX(); if (!ix) return; let t = null; ix.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => fn(ex.topG()), 200); }, { passive: true }); };
     addEventListener('resize', () => setTimeout(fitMany, 60));
-    ex.showOnly = g => { ex.hideOnly(); ex.hideMany(); const c = C()[g]; if (!c) return false; onlyG = g; c.dataset.keepStyle = c.getAttribute('style') || ''; const sp = c.querySelector(':scope > span'); if (sp) sp.dataset.keepStyle = sp.getAttribute('style') || '';
+    ex.showOnly = g => { ex.hideOnly(); ex.hideMany(); unfit(); const c = C()[g]; if (!c) return false; onlyG = g; c.dataset.keepStyle = c.getAttribute('style') || ''; const sp = c.querySelector(':scope > span'); if (sp) sp.dataset.keepStyle = sp.getAttribute('style') || '';
       c.querySelectorAll('img.bk').forEach(im => im.dataset.keepStyle = im.getAttribute('style') || '');
       c.classList.add('only'); document.body.classList.add('exam-only'); requestAnimationFrame(fitOnly); setTimeout(fitOnly, 120); return true; };
     ex.hideOnly = () => { if (onlyG < 0) return; const c = C()[onlyG]; onlyG = -1; document.body.classList.remove('exam-only'); if (!c) return; c.classList.remove('only');
