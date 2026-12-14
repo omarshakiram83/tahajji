@@ -334,7 +334,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <div class="sp"></div>
     <button class="btn" id="bShow">عرض الكلمة</button>
     <button class="btn" id="bMulti" aria-pressed="false">عرض عدة كلمات</button>
-    <button class="btn red hidden" id="bClearMulti">مسح العرض</button>
+    <button class="btn red" id="bClearMulti">مسح العرض</button>
     <button class="btn" id="bStudentScreen">شاشة الطالب</button>
     <button class="btn red solid" id="bFinish">إنهاء الاختبار وإدخال الدرجات</button>
     <button class="btn ghost" id="bLeave">خروج من الاختبار</button>
@@ -698,11 +698,21 @@ function togglePick(g) {
 function updMultiUi() {
   $("bMulti").setAttribute("aria-pressed", multiOn ? "true" : "false");
   $("bMulti").textContent = multiOn ? "عرض عدة كلمات: يعمل (" + picks.length + ")" : "عرض عدة كلمات";
-  $("bClearMulti").classList.toggle("hidden", !multiOn);
   $("hint").textContent = multiOn ? "ضغطتان: إضافة الكلمة إلى العرض أو إزالتها (الإطار الأزرق المتقطع) • ضغطة واحدة: تعليم المربع" : "ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب";
 }
 $("bMulti").onclick = async () => { if (shown) await closeWord(); multiOn = !multiOn; if (!multiOn) { picksBy = {}; picks = picksBy[curPage] = []; if (ctl) ctl.setPicks([]); } updMultiUi(); pushDisplay(); };
-$("bClearMulti").onclick = () => { picks.length = 0; if (ctl) ctl.setPicks([]); updMultiUi(); pushDisplay(); };
+/* مسح العرض: يزيل من الدرس المفتوح كل العلامات الحمراء والكلمات المختارة (الأزرق المتقطع) ويغلق الكلمة المكبّرة */
+$("bClearMulti").onclick = async () => {
+  if (!S || !ctl) return;
+  const set = marks[curPage] || new Set(), reds = Array.from(set);
+  if (reds.length && !confirm("سيُحذف من هذا الدرس " + reds.length + " علامة حمراء، ويُمسح التحديد الأزرق. هل تريد المتابعة؟")) return;
+  if (shown) await closeWord();
+  picks.length = 0; ctl.setPicks([]);
+  set.clear(); ctl.setMarks([]); focusG = -1; lastTap = -1;
+  const sid = S.id, page = curPage;
+  reds.forEach(g => persist("m:" + page + ":" + g, () => api.setMark(sid, page, g, false)));
+  updMultiUi(); renderLessonBar(); pushDisplay();
+};
 $("bShow").onclick = () => { if (multiOn) { if (lastTap >= 0) togglePick(lastTap); else alert("اضغط على المربع ضغطة واحدة، ثم اضغط «عرض الكلمة» لإضافته إلى العرض."); return; } if (lastTap < 0) { alert("اضغط على المربع أولًا ضغطة واحدة، ثم اضغط «عرض الكلمة»."); return; } showWord(lastTap); };
 addEventListener("keydown", e => { if (e.key === "Escape" && shown) closeWord(); });
 
