@@ -93,7 +93,9 @@
       if (!d) {
         d = { users: [{ id: "u-admin", email: "admin@test", pw: "test", name: "المدير", admin: true },
                       { id: "u-ex2", email: "ex2@test", pw: "test", name: "ممتحن ثانٍ", admin: false }],
-              students: [], riwayat: [], settings: { id: 1, written_max: null, oral_max: null, cert_template: {} },
+              students: [{ id: "st-demo", name: "طالب تجريبي", cohort: "تجريبي", active: true, created_at: new Date().toISOString() }],
+              riwayat: [{ id: "rw-1", name: "حفص عن عاصم" }, { id: "rw-2", name: "ورش عن نافع" }, { id: "rw-3", name: "قالون عن نافع" }],
+              settings: { id: 1, written_max: 50, oral_max: 50, cert_template: {} },
               sessions: [], marks: [], log: [], certs: [], certNo: 0 };
         localStorage.setItem(KEY, JSON.stringify(d));
       }

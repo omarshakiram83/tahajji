@@ -118,6 +118,8 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
       <div style="margin-top:16px"><button class="btn solid big" style="width:100%">دخول</button></div>
       <div class="err-msg" id="lErr"></div>
     </form>
+    <div id="demoLogin" class="hidden" style="margin-top:6px"><button class="btn big" style="width:100%" id="bDemo">دخول تجريبي (بلا كلمة مرور)</button>
+      <p class="muted">هذه نسخة للتجربة فقط: تُحفظ في هذا المتصفح، ولا تصل إلى قاعدة البيانات ولا يراها أحد.</p></div>
   </section>
 
   <!-- ليس ممتحنًا -->
@@ -340,7 +342,7 @@ function show(v) {
 }
 
 async function boot() {
-  if (window.ExamApi.mock) $("mockBanner").classList.remove("hidden");
+  if (window.ExamApi.mock) { $("mockBanner").classList.remove("hidden"); $("demoLogin").classList.remove("hidden"); }
   try { api = window.ExamApi.create(); } catch (e) { show("vSetup"); $("vSetup").querySelector("p").textContent = e.message; return; }
   if (!api) return show("vSetup");
   try { me = await api.me(); } catch (e) { me = null; }
@@ -380,6 +382,7 @@ $("fLogin").addEventListener("submit", async e => {
   try { me = await api.signIn(loginEmail($("lEmail").value), $("lPw").value); await afterLogin(); }
   catch (err) { $("lErr").textContent = /invalid/i.test(err.message) ? "اسم الدخول أو كلمة المرور غير صحيحة" : err.message; }
 });
+$("bDemo").onclick = async () => { try { me = await api.signIn("admin@test", "test"); await afterLogin(); } catch (e) { $("lErr").textContent = e.message; } };
 $("bOut").onclick = async () => { await api.signOut(); me = null; location.reload(); };
 $("bHome").onclick = () => { show("vStart"); onPick(); };
 $("bRecords").onclick = () => { show("vRecords"); renderRecords(); };
