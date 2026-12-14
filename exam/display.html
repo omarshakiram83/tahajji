@@ -70,7 +70,7 @@ async function apply(d) {
 
 async function poll() {
   try { const d = await api.displayFor(token); $("conn").classList.add("ok");
-    if (d === null) return bad("هذا الرابط غير صالح. اطلب من الممتحن الرابط الصحيح.");
+    if (d === null) return bad(window.ExamApi.mock ? "هذا رابط من النسخة التجريبية، وهي تعمل في المتصفح نفسه وعلى الجهاز نفسه فقط. على المنصة الحقيقية يُفتح الرابط من أي جهاز." : "هذا الرابط غير صالح. اطلب من الممتحن الرابط الصحيح.");
     await apply(d); }
   catch (e) { $("conn").classList.remove("ok"); }
 }
