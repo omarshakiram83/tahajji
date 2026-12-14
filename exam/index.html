@@ -245,9 +245,30 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <!-- الشهادات -->
   <section id="vCerts" class="hidden">
     <div class="panel">
+      <h2>إصدار شهادات</h2>
+      <p class="muted">تُملأ الشهادة تلقائيًا من سجل الطلاب ونتيجة الاختبار، وتاريخها تاريخ اليوم. اضغط «معاينة وإصدار» لترى تصميم الشهادة كما ستُطبع قبل إصدارها.</p>
+      <div class="row">
+        <button class="btn solid" id="bIssueAll">إصدار كل الجاهزة</button>
+        <button class="btn" id="bManual">شهادة يدوية بمعلومات أكتبها</button>
+      </div>
+      <details class="titles" id="ctSetupBox">
+        <summary>إعدادات التعبئة التلقائية</summary>
+        <div class="row">
+          <div><label class="f" for="csTeacher">اسم المعلم(ة) في الشهادات</label><input type="text" id="csTeacher"></div>
+          <div><label class="f" for="csTG">المعلم</label><select id="csTG"><option value="f">معلمة</option><option value="m">معلم</option></select></div>
+        </div>
+        <p class="muted" style="margin:10px 0 0">التقدير من النسبة: اكتب أقل نسبة لكل تقدير.</p>
+        <div class="row" id="csGrades"></div>
+        <div class="row"><button class="btn solid" id="bCsSave" type="button">حفظ</button><span id="csMsg" class="muted"></span></div>
+      </details>
+      <div class="muted" id="ctReadyMsg" style="margin-top:12px"></div>
+      <div class="list" id="ctReady" style="margin-top:8px"></div>
+    </div>
+    <div class="panel">
       <h2>الشهادات الصادرة</h2>
       <div class="row"><div><label class="f" for="ctSearch">بحث باسم الطالب أو رقم الشهادة</label><input type="text" id="ctSearch" autocomplete="off"></div></div>
       <p class="muted">تصدر الشهادة من «سجلّ الطلاب» بعد اكتمال الاختبار، ثم تظهر هنا. كل شهادة تُفتح بالبيانات التي صدرت بها.</p>
+      <div class="row" style="margin-top:8px"><button class="btn" id="bCtPdfAll">تحميل الشهادات المعروضة في ملف PDF واحد للطباعة</button><span class="muted" id="ctAllMsg"></span></div>
       <div class="list" id="ctList" style="margin-top:12px"></div>
     </div>
   </section>
@@ -405,7 +426,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
       <label class="f" for="vName">اسم الطالب كما يُكتب في الشهادة</label><input type="text" id="vName" required>
       <label class="f" for="vGender">الجنس</label>
       <select id="vGender"><option value="m">طالب</option><option value="f">طالبة</option></select>
-      <label class="f" for="vRiwaya">الرواية</label><input type="text" id="vRiwaya" required>
+      <label class="f" for="vRiwaya">الرواية</label><input type="text" id="vRiwaya" list="rwList" required><datalist id="rwList"></datalist>
       <label class="f" for="vTeacher">اسم المعلم(ة)</label><input type="text" id="vTeacher" required>
       <label class="f" for="vTGender">المعلم</label>
       <select id="vTGender"><option value="f">معلمة</option><option value="m">معلم</option></select>
@@ -432,7 +453,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
         <div style="margin:10px 0 6px" class="hidden" id="tSaveWrap"><button type="button" class="btn" id="bSaveTpl" style="width:100%">حفظها إعدادًا ثابتًا لكل الشهادات</button></div>
       </details>
       <div class="err-msg" id="vErr"></div>
-      <div class="row" style="margin-top:8px">
+      <div class="row" style="margin-top:8px;position:sticky;bottom:0;background:#fff;padding:8px 0;z-index:2">
         <button type="button" class="btn" id="bPreview">معاينة الشهادة</button>
         <button type="button" class="btn solid" id="bIssue">إصدار الشهادة PDF</button>
       </div>
@@ -456,9 +477,9 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=23d3ad24"></script>
+<script src="api.js?v=376ebc03"></script>
 <script src="frame.js?v=78e0afaf"></script>
-<script src="cert.js?v=05806af1"></script>
+<script src="cert.js?v=6bff0244"></script>
 <script src="../lessons.js?v=9e08f266"></script>
 <script>
 "use strict";
@@ -849,7 +870,8 @@ $("gSave").onclick = async () => {
     $("mGrades").classList.add("hidden");
     if (S && S.id === sid) { Object.assign(S, { written: w, oral: o, written_max: wm, oral_max: om, status: "graded" }); $("xMeta").textContent = "رواية " + rwName(S.riwaya_id) + " • " + fmtDate(S.started_at) + " • مكتمل"; }
     if (!$("vRecords").classList.contains("hidden")) renderRecords();
-    alert("حُفظت النتيجة: المجموع " + Math.round((w + o) * 100) / 100 + " من " + (wm + om) + " • من 100: " + Math.round((w + o) / (wm + om) * 1000) / 10);
+    if (confirm("حُفظت النتيجة: المجموع " + Math.round((w + o) * 100) / 100 + " من " + (wm + om) + " • من 100: " + Math.round((w + o) / (wm + om) * 1000) / 10 + "\n\nالشهادة جاهزة بمعلوماتها وتاريخ اليوم. هل تريد معاينتها الآن؟")) {
+      try { openCert(await api.getSession(sid)); } catch (e) {} }
   } catch (e) { $("gErr").textContent = /صلاحية/.test(e.message) ? e.message : "لم تُحفظ النتيجة: " + e.message; }
   finally { $("gSave").disabled = false; }
 };
@@ -880,23 +902,35 @@ async function renderRecords() {
 
 /* ───── الشهادة ───── */
 let certSess = null; const sessStudent = {};
-function certTemplate() { return Object.assign({}, ExamCert.DEFAULTS, (settings && settings.cert_template) || {}); }
-const TPL_FIELDS = [["tTeachT", "teacherTitle"], ["tMgrT", "managerTitle"], ["tMgr", "managerName"], ["tDirT", "directorTitle"], ["tDir", "directorName"],
-  ["tInst", "institute"], ["tSup", "supervision"], ["tSheikha", "sheikha"], ["tDept", "dept"], ["tCourse", "course"], ["tDateL", "dateLabel"], ["tNumL", "numberLabel"]];
-let certPrev = null;   // آخر شهادة صدرت لهذا الطالب (منها الجنس واسم المعلم)
-/* تعبئة الحقول المتغيرة من بيانات الاختبار والطالب والشهادات السابقة */
-function fillCert() {
-  const x = certSess, t = certTemplate(), pv = certPrev ? certPrev.data || {} : {};
-  $("vName").value = pv.name && certPrev.student_id === x.student_id ? pv.name : stName(x.student_id);
-  $("vRiwaya").value = rwName(x.riwaya_id);
-  $("vGender").value = pv.gender || "m";
-  $("vTeacher").value = pv.teacherName || t.teacherName || "";
-  $("vTGender").value = pv.teacherGender || t.teacherGender || "f";
+function certTemplate() {
+  const t = Object.assign({}, ExamCert.DEFAULTS, (settings && settings.cert_template) || {});
+  ["dept", "course"].forEach(k => { if (/النوراني/.test(t[k] || "")) t[k] = "التهجي"; });   // الدورة: قسم التهجي
+  return t;
+}
+const todayStr = () => new Date().toLocaleDateString("en-GB").split("/").join(" / ");
+let certAll = [];   // كل الشهادات الصادرة (لأخذ الجنس واسم المعلم من شهادة سابقة للطالب)
+/* بيانات الشهادة كاملة من الاختبار وسجل الطالب */
+function autoCertData(x) {
+  const t = certTemplate();
+  const mine = c => c.session_id && sessStudent[c.session_id] === x.student_id;
+  const prev = certAll.find(c => c.session_id === x.id) || certAll.find(mine) || null, pv = prev ? prev.data || {} : {};
   const tot = (+x.written) + (+x.oral), mx = (+x.written_max) + (+x.oral_max);
   const pct = mx ? Math.round(tot / mx * 1000) / 10 : "";
-  $("vPercent").value = String(pct);
-  $("vGrade").value = ExamCert.gradeFor(pct, t.gradeMins) || "";
-  $("vDate").value = new Date().toLocaleDateString("en-GB").split("/").join(" / ");
+  return Object.assign({}, t, { name: pv.name || stName(x.student_id), gender: pv.gender || "m", riwaya: rwName(x.riwaya_id),
+    teacherName: pv.teacherName || t.teacherName || "", teacherGender: pv.teacherGender || t.teacherGender || "f",
+    percent: String(pct), grade: ExamCert.gradeFor(pct, t.gradeMins) || "", date: todayStr(), number: "" });
+}
+const CERT_NEED = [["name", "اسم الطالب"], ["riwaya", "الرواية"], ["teacherName", "اسم المعلم(ة)"], ["percent", "الدرجة"], ["grade", "التقدير"], ["date", "التاريخ"]];
+const certMissing = d => CERT_NEED.filter(([k]) => !String(d[k] || "").trim()).map(([, n]) => n);
+const TPL_FIELDS = [["tTeachT", "teacherTitle"], ["tMgrT", "managerTitle"], ["tMgr", "managerName"], ["tDirT", "directorTitle"], ["tDir", "directorName"],
+  ["tInst", "institute"], ["tSup", "supervision"], ["tSheikha", "sheikha"], ["tDept", "dept"], ["tCourse", "course"], ["tDateL", "dateLabel"], ["tNumL", "numberLabel"]];
+/* تعبئة الحقول المتغيرة من بيانات الاختبار والطالب والشهادات السابقة */
+function fillCert() {
+  const t = certTemplate();
+  const d = certSess ? autoCertData(certSess) : Object.assign({}, t, { name: "", gender: "m", riwaya: "", teacherName: t.teacherName || "", teacherGender: t.teacherGender || "f", percent: "", grade: "", date: todayStr() });
+  $("vName").value = d.name; $("vRiwaya").value = d.riwaya; $("vGender").value = d.gender;
+  $("vTeacher").value = d.teacherName; $("vTGender").value = d.teacherGender;
+  $("vPercent").value = d.percent; $("vGrade").value = d.grade; $("vDate").value = d.date;
   TPL_FIELDS.forEach(([id, k]) => $(id).value = t[k] || "");
   if (!t.teacherTitle) $("tTeachT").value = ExamCert.teacherTitle({ teacherGender: $("vTGender").value });
   $("vErr").textContent = "";
@@ -910,14 +944,18 @@ $("bSaveTpl").onclick = async () => {
   try { await api.saveSettings({ cert_template: t }); settings = await api.getSettings(); $("certMsg").textContent = "حُفظت العناوين لكل الشهادات القادمة ✓"; }
   catch (e) { $("vErr").textContent = "لم تُحفظ: " + e.message; }
 };
-async function openCert(x) {
-  certSess = x; certPrev = null;
+async function openCert(x) {   // x = جلسة اختبار، أو null لشهادة يدوية
+  certSess = x || null;
   $("gradeList").innerHTML = ExamCert.GRADES.map(g => '<option value="' + esc(g) + '">').join("");
+  $("rwList").innerHTML = riwayat.map(r => '<option value="' + esc(r.name) + '">').join("");
   $("tSaveWrap").classList.toggle("hidden", !me.isAdmin);
-  try { const all = await api.listAllCertificates(); certPrev = all.find(c => c.session_id === x.id) || all.find(c => sessStudent[c.session_id] === x.student_id) || null; if (certPrev) certPrev.student_id = sessStudent[certPrev.session_id]; } catch (e) {}
+  $("bFill").classList.toggle("hidden", !x);
+  try { certAll = await api.listAllCertificates(); } catch (e) {}
+  if (x) { sessStudent[x.id] = x.student_id; }
   fillCert();
-  const prev = await api.listCertificates(x.id);
-  $("certMsg").textContent = prev.length ? "صدرت لهذا الاختبار " + prev.length + " شهادة؛ آخرها رقم " + prev[0].number + " في " + fmtDate(prev[0].issued_at) + "." : "لم تصدر شهادة لهذا الاختبار بعد.";
+  if (x) { const prev = certAll.filter(c => c.session_id === x.id);
+    $("certMsg").textContent = prev.length ? "صدرت لهذا الاختبار " + prev.length + " شهادة؛ آخرها رقم " + prev[0].number + " في " + fmtDate(prev[0].issued_at) + "." : "هذه معاينة الشهادة كما ستُطبع. لم تصدر بعد."; }
+  else $("certMsg").textContent = "شهادة يدوية: اكتب المعلومات، وتتغير المعاينة مع الكتابة.";
   $("mCert").classList.remove("hidden");
   preview();
 }
@@ -934,17 +972,18 @@ $("fCertVars").addEventListener("input", () => { clearTimeout(window.__pv); wind
 $("bCertClose").onclick = () => $("mCert").classList.add("hidden");
 $("bIssue").onclick = async () => {
   const d = certData();
-  const missing = [["name", "اسم الطالب"], ["riwaya", "الرواية"], ["teacherName", "اسم المعلم(ة)"], ["percent", "الدرجة"], ["grade", "التقدير"], ["date", "التاريخ"]].filter(([k]) => !d[k]).map(([, n]) => n);
+  const missing = certMissing(d);
   if (missing.length) { $("vErr").textContent = "أكمل: " + missing.join("، "); return; }
   if (!confirm("إصدار شهادة رسمية لـ" + d.name + "؟")) return;
   $("bIssue").disabled = true;
   try {
-    const c = await api.issueCertificate(certSess.id, d);
+    const c = await api.issueCertificate(certSess ? certSess.id : null, d);
     await preview(c.number);
     const blob = ExamCert.pdfFromCanvas($("certCanvas"));
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "شهادة - " + d.name + ".pdf";
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    $("certMsg").textContent = "صدرت الشهادة رقم " + c.number + " وحُفظت في سجل الطالب.";
+    $("certMsg").textContent = "صدرت الشهادة رقم " + c.number + " وحُفظت" + (certSess ? " في سجل الطالب" : "") + ". تجدها في تبويب «الشهادات».";
+    if (!$("vCerts").classList.contains("hidden")) renderCerts();
   } catch (e) { $("vErr").textContent = "لم تصدر الشهادة: " + e.message; }
   finally { $("bIssue").disabled = false; }
 };
@@ -1059,20 +1098,85 @@ $("bRpCsv").onclick = () => {
 
 /* ───── الشهادات الصادرة ───── */
 let certCache = [], pdfNow = null;
+let readyNow = [];
 async function renderCerts() {
-  $("ctList").innerHTML = '<span class="muted">جارٍ التحميل…</span>';
+  $("ctList").innerHTML = '<span class="muted">جارٍ التحميل…</span>'; $("ctReady").innerHTML = "";
   await loadBasics();
-  try { certCache = await api.listAllCertificates(); } catch (e) { $("ctList").innerHTML = '<span class="err-msg">' + esc(e.message) + "</span>"; return; }
-  drawCertList();
+  let sess = [];
+  try { [certCache, sess] = await Promise.all([api.listAllCertificates(), api.listSessions({})]); } catch (e) { $("ctList").innerHTML = '<span class="err-msg">' + esc(e.message) + "</span>"; return; }
+  certAll = certCache; sess.forEach(x => sessStudent[x.id] = x.student_id);
+  // آخر اختبار مكتمل لكل طالب في كل رواية، ولم تصدر له شهادة بعد
+  const latest = {}, tm = x => x.graded_at || x.updated_at || x.started_at || "";
+  sess.filter(x => x.status === "graded").forEach(x => { const k = x.student_id + "|" + x.riwaya_id; if (!latest[k] || tm(x) > tm(latest[k])) latest[k] = x; });
+  const has = new Set(certCache.map(c => c.session_id));
+  readyNow = Object.values(latest).filter(x => !has.has(x.id)).map(x => ({ x, d: autoCertData(x) })).sort((a, b) => a.d.name.localeCompare(b.d.name, "ar"));
+  drawReady(); drawCertList(); drawSetup();
 }
+function drawReady() {
+  const box = $("ctReady"); box.innerHTML = "";
+  const ok = readyNow.filter(r => !certMissing(r.d).length).length;
+  $("ctReadyMsg").textContent = readyNow.length ? "طلاب أكملوا الاختبار ولم تصدر لهم شهادة: " + readyNow.length + " (جاهزة بكل معلوماتها: " + ok + ")." : "لا يوجد طالب أكمل اختباره بلا شهادة.";
+  $("bIssueAll").disabled = !ok; $("bIssueAll").textContent = "إصدار كل الجاهزة" + (ok ? " (" + ok + ")" : "");
+  const need = readyNow.some(r => certMissing(r.d).some(m => m === "التقدير" || m === "اسم المعلم(ة)"));
+  if (need) $("ctSetupBox").open = true;
+  readyNow.forEach(r => {
+    const miss = certMissing(r.d), it = document.createElement("div"); it.className = "item";
+    it.innerHTML = '<div class="grow"><b>' + esc(r.d.name) + '</b><div class="muted">رواية ' + esc(r.d.riwaya) + " • " + esc(r.d.percent) + "٪ • " + esc(r.d.grade || "—") + " • " + esc(fmtDate(r.x.graded_at)) + "</div>" +
+      (miss.length ? '<div class="err-msg" style="margin:4px 0 0">ينقص: ' + esc(miss.join("، ")) + "</div>" : "") + "</div>";
+    const b = document.createElement("button"); b.className = "btn solid"; b.textContent = "معاينة وإصدار"; b.onclick = () => openCert(r.x);
+    it.appendChild(b); box.appendChild(it);
+  });
+}
+function drawSetup() {
+  const t = certTemplate(), gm = t.gradeMins || {};
+  $("csTeacher").value = t.teacherName || ""; $("csTG").value = t.teacherGender || "f";
+  $("csGrades").innerHTML = ExamCert.GRADES.map((g, i) => '<div><label class="f" for="csGm' + i + '">' + esc(g) + ' من</label><input type="text" inputmode="decimal" id="csGm' + i + '" data-g="' + esc(g) + '" value="' + esc(gm[g] != null ? gm[g] : "") + '" placeholder="٪"></div>').join("");
+  ["csTeacher", "csTG"].forEach(id => $(id).disabled = !me.isAdmin); $("bCsSave").classList.toggle("hidden", !me.isAdmin);
+  $("csGrades").querySelectorAll("input").forEach(i => i.disabled = !me.isAdmin);
+  $("csMsg").textContent = me.isAdmin ? "" : "يضبطها المدير.";
+}
+$("bCsSave").onclick = async () => {
+  const t = Object.assign({}, (settings && settings.cert_template) || {}); t.teacherName = $("csTeacher").value.trim(); t.teacherGender = $("csTG").value;
+  const gm = {}; let bad = false;
+  $("csGrades").querySelectorAll("input").forEach(i => { const v = i.value.trim(); if (v === "") return; const n = num(v); if (isNaN(n) || n < 0 || n > 100) bad = true; else gm[i.dataset.g] = n; });
+  if (bad) { $("csMsg").textContent = "حدود التقدير نسب بين 0 و100"; return; }
+  t.gradeMins = gm;
+  try { await api.saveSettings({ cert_template: t }); settings = await api.getSettings(); $("csMsg").textContent = "حُفظت ✓"; readyNow.forEach(r => r.d = autoCertData(r.x)); drawReady(); }
+  catch (e) { $("csMsg").textContent = "لم تُحفظ: " + e.message; }
+};
+$("bManual").onclick = () => openCert(null);
+/* إصدار كل الجاهزة مرة واحدة، ثم ملف PDF واحد فيه شهاداتها للطباعة */
+$("bIssueAll").onclick = async () => {
+  const list = readyNow.filter(r => !certMissing(r.d).length); if (!list.length) return;
+  if (!confirm("إصدار " + list.length + " شهادة رسمية بتاريخ اليوم؟\n" + list.map(r => "• " + r.d.name + " — " + r.d.grade).join("\n"))) return;
+  $("bIssueAll").disabled = true; const done = [];
+  try {
+    for (const r of list) { $("ctReadyMsg").textContent = "جارٍ الإصدار… " + (done.length + 1) + " من " + list.length; done.push(await api.issueCertificate(r.x.id, Object.assign({}, r.d, { date: todayStr() }))); }
+    $("ctReadyMsg").textContent = "صدرت " + done.length + " شهادة. جارٍ تجهيز ملف الطباعة…";
+    downloadBlob(await certsPdf(done), "شهادات " + todayStr().split(" / ").join("-") + ".pdf");
+  } catch (e) { alert("توقف الإصدار: " + e.message + (done.length ? "\nصدرت قبل التوقف " + done.length + " شهادة." : "")); }
+  await renderCerts();
+};
+async function certsPdf(list) {
+  const cv = document.createElement("canvas"); cv.width = 3508; cv.height = 2480; const pages = [];
+  for (const c of list) { await ExamCert.draw(cv, Object.assign({}, c.data, { number: c.number })); pages.push(ExamCert.jpegOf(cv)); }
+  return ExamCert.pdfFromJpegs(pages);
+}
+$("bCtPdfAll").onclick = async () => {
+  const list = shownCerts(); if (!list.length) return;
+  $("bCtPdfAll").disabled = true; $("ctAllMsg").textContent = "جارٍ تجهيز " + list.length + " شهادة…";
+  try { downloadBlob(await certsPdf(list), "الشهادات (" + list.length + ").pdf"); $("ctAllMsg").textContent = ""; }
+  catch (e) { $("ctAllMsg").textContent = e.message; } finally { $("bCtPdfAll").disabled = false; }
+};
+function shownCerts() { const q = arNum($("ctSearch").value.trim()); return certCache.filter(c => !q || String(c.number) === q || ((c.data && c.data.name) || "").includes(q)); }
 function drawCertList() {
   const q = arNum($("ctSearch").value.trim());
-  const list = certCache.filter(c => !q || String(c.number) === q || ((c.data && c.data.name) || "").includes(q));
+  const list = shownCerts();
   const box = $("ctList"); box.innerHTML = list.length ? "" : '<span class="muted">' + (certCache.length ? "لا توجد شهادة بهذا البحث." : "لم تصدر أي شهادة بعد.") + "</span>";
   list.forEach(c => {
     const d = c.data || {};
     const it = document.createElement("div"); it.className = "item";
-    it.innerHTML = '<div class="grow"><b>' + esc(d.name || "؟") + '</b> <span class="tag graded">رقم ' + esc(c.number) + '</span><div class="muted">رواية ' + esc(d.riwaya || "") + " • " + esc(d.percent || "") + "٪ • " + esc(d.grade || "") + " • صدرت " + esc(fmtDate(c.issued_at)) + "</div></div>";
+    it.innerHTML = '<div class="grow"><b>' + esc(d.name || "؟") + '</b> <span class="tag graded">رقم ' + esc(c.number) + '</span>' + (c.session_id ? "" : ' <span class="tag">يدوية</span>') + '<div class="muted">رواية ' + esc(d.riwaya || "") + " • " + esc(d.percent || "") + "٪ • " + esc(d.grade || "") + " • صدرت " + esc(fmtDate(c.issued_at)) + "</div></div>";
     const b1 = document.createElement("button"); b1.className = "btn solid"; b1.textContent = "عرض الشهادة"; b1.onclick = () => viewCert(c);
     const b2 = document.createElement("button"); b2.className = "btn"; b2.textContent = "تحميل PDF"; b2.onclick = async () => { b2.disabled = true; try { const r = await certFile(c); downloadBlob(r.blob, r.fname); } finally { b2.disabled = false; } };
     it.append(b1, b2); box.appendChild(it);

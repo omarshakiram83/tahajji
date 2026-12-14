@@ -10,8 +10,8 @@
     institute: "معهد الداني للقراءات والتجويد والعلوم الشرعية",
     supervision: "تحت إشراف الشيخة هالة علي سرحان، حفظها الله",
     sheikha: "الشيخة الفاضلة هالة علي سرحان",
-    dept: "القاعدة النورانية",
-    course: "القاعدة النورانية",
+    dept: "التهجي",
+    course: "التهجي",
     managerTitle: "مديرة القسم", managerName: "رشيدة بوركايك",
     directorTitle: "مديرة المعهد", directorName: "هالة علي سرحان",
     teacherName: "", teacherGender: "f",
@@ -146,26 +146,32 @@
   }
 
   // ملف PDF بصفحة واحدة A4 أفقية فيها صورة الشهادة (JPEG)
-  function pdfFromCanvas(canvas) {
-    const b64 = canvas.toDataURL("image/jpeg", 0.93).split(",")[1];
-    const bin = atob(b64); const img = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) img[i] = bin.charCodeAt(i);
-    const pw = 842, ph = 595;
+  /* PDF من صفحة أو أكثر (صورة JPEG لكل صفحة، A4 أفقي) */
+  function pdfFromJpegs(pages) {   // pages: [{bytes, w, h}]
+    const pw = 842, ph = 595, n = pages.length;
     const enc = s => new TextEncoder().encode(s);
     const parts = []; const offs = []; let len = 0;
     const push = u => { parts.push(u); len += u.length; };
     push(enc("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"));
-    const obj = (n, body) => { offs[n] = len; push(enc(n + " 0 obj\n")); body.forEach(push); push(enc("\nendobj\n")); };
+    const obj = (k, body) => { offs[k] = len; push(enc(k + " 0 obj\n")); body.forEach(push); push(enc("\nendobj\n")); };
     const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
     obj(1, [enc("<< /Type /Catalog /Pages 2 0 R >>")]);
-    obj(2, [enc("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")]);
-    obj(3, [enc(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`)]);
-    obj(4, [enc(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`), img, enc("\nendstream")]);
-    obj(5, [enc(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`)]);
-    const xref = len;
-    let x = "xref\n0 6\n0000000000 65535 f \n"; for (let i = 1; i <= 5; i++) x += String(offs[i]).padStart(10, "0") + " 00000 n \n";
-    push(enc(x + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
+    obj(2, [enc("<< /Type /Pages /Kids [" + pages.map((_, i) => (3 + i * 3) + " 0 R").join(" ") + "] /Count " + n + " >>")]);
+    pages.forEach((pg, i) => { const o = 3 + i * 3;
+      obj(o, [enc(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${o + 1} 0 R >> >> /Contents ${o + 2} 0 R >>`)]);
+      obj(o + 1, [enc(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`), pg.bytes, enc("\nendstream")]);
+      obj(o + 2, [enc(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`)]); });
+    const last = 2 + n * 3, xref = len;
+    let x = "xref\n0 " + (last + 1) + "\n0000000000 65535 f \n"; for (let i = 1; i <= last; i++) x += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+    push(enc(x + `trailer\n<< /Size ${last + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
     return new Blob(parts, { type: "application/pdf" });
   }
+  function jpegOf(canvas) {
+    const bin = atob(canvas.toDataURL("image/jpeg", 0.93).split(",")[1]);
+    const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { bytes, w: canvas.width, h: canvas.height };
+  }
+  function pdfFromCanvas(canvas) { return pdfFromJpegs([jpegOf(canvas)]); }
 
-  window.ExamCert = { draw, pdfFromCanvas, DEFAULTS, GRADES, gradeFor, teacherTitle };
+  window.ExamCert = { draw, pdfFromCanvas, pdfFromJpegs, jpegOf, DEFAULTS, GRADES, gradeFor, teacherTitle };
 })();

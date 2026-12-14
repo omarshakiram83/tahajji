@@ -101,7 +101,7 @@ create table if not exists public.grade_log (
 create table if not exists public.certificates (
   id         uuid primary key default gen_random_uuid(),
   number     bigint generated always as identity,
-  session_id uuid not null references public.sessions(id) on delete restrict,
+  session_id uuid references public.sessions(id) on delete restrict,   -- فارغ = شهادة يدوية
   data       jsonb not null,
   issued_by  uuid default auth.uid(),
   issued_at  timestamptz not null default now()
@@ -168,6 +168,7 @@ create policy ex_marks on public.marks for all to authenticated using (public.is
 drop policy if exists ex_log on public.grade_log;
 create policy ex_log on public.grade_log for insert to authenticated with check (public.is_examiner());
 
+alter table public.certificates alter column session_id drop not null;   -- الشهادات اليدوية
 drop policy if exists ex_cert on public.certificates;
 create policy ex_cert on public.certificates for insert to authenticated with check (public.is_examiner());
 

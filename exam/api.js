@@ -73,7 +73,12 @@
         ok(await sb.from("grade_log").insert({ session_id: id, written, oral, written_max: wmax, oral_max: omax }));
       },
       async listCertificates(sessionId) { return ok(await sb.from("certificates").select("*").eq("session_id", sessionId).order("issued_at", { ascending: false })); },
-      async issueCertificate(sessionId, data) { return ok(await sb.from("certificates").insert({ session_id: sessionId, data }).select().single()); },
+      async issueCertificate(sessionId, data) {
+        const r = await sb.from("certificates").insert({ session_id: sessionId || null, data }).select().single();
+        if (r.error && !sessionId && /null value|not-null|23502/i.test((r.error.code || "") + " " + r.error.message))
+          throw new Error("الشهادة اليدوية تحتاج تحديث قاعدة البيانات: شغّل ملف «اصلاح_الشهادات.sql» في Supabase ← SQL Editor");
+        return ok(r);
+      },
       async listAllCertificates() { return ok(await sb.from("certificates").select("*").order("number", { ascending: false })); },
       async listAllMarks() {   // صفحات من 1000 صف، لأن الخادم يرد 1000 صف على الأكثر في المرة
         const out = []; for (let i = 0; ; i += 1000) { const r = ok(await sb.from("marks").select("session_id,lesson").range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
