@@ -74,6 +74,10 @@
       },
       async listCertificates(sessionId) { return ok(await sb.from("certificates").select("*").eq("session_id", sessionId).order("issued_at", { ascending: false })); },
       async issueCertificate(sessionId, data) { return ok(await sb.from("certificates").insert({ session_id: sessionId, data }).select().single()); },
+      async listAllCertificates() { return ok(await sb.from("certificates").select("*").order("number", { ascending: false })); },
+      async listAllMarks() {   // صفحات من 1000 صف، لأن الخادم يرد 1000 صف على الأكثر في المرة
+        const out = []; for (let i = 0; ; i += 1000) { const r = ok(await sb.from("marks").select("session_id,lesson").range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
+      },
       async setDisplay(token, sessionId, display) {
         await this.updateSession(sessionId, { display });
         // تنبيه فقط بلا بيانات: الشاشة تسأل الخادم، والخادم يتحقق من فتح الرابط وعدد الأجهزة
@@ -148,6 +152,8 @@
         Object.assign(s, { written: w, oral: o, written_max: wm, oral_max: om, status: "graded", graded_at: new Date().toISOString(), graded_by: by }); d.log.push({ session_id: id, w, o }); save(d);
       },
       async listCertificates(sid) { return need().d.certs.filter(c => c.session_id === sid); },
+      async listAllCertificates() { return need().d.certs.slice().sort((a, b) => b.number - a.number); },
+      async listAllMarks() { return need().d.marks.map(m => ({ session_id: m.session_id, lesson: m.lesson })); },
       async issueCertificate(sid, data) { const { d } = need(); d.certNo++; const c = { id: uid(), number: d.certNo, session_id: sid, data, issued_at: new Date().toISOString() }; d.certs.unshift(c); save(d); return c; },
       async setDisplay(token, sid, display) { await this.updateSession(sid, { display }); if (bc) bc.postMessage({ token, display }); },
       async displayFor(token, viewer) {

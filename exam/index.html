@@ -87,6 +87,46 @@ input:focus,select:focus{outline:3px solid #bfe3c9;border-color:var(--green)}
 .cert-grid{display:grid;grid-template-columns:330px 1fr;gap:18px}
 .cert-grid canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
 @media (max-width:820px){.cert-grid{grid-template-columns:1fr}}
+details.titles{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:6px 12px;background:#fbfaf6}
+details.titles summary{cursor:pointer;font-weight:700;padding:6px 0}
+/* التقارير */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.kpi .l{color:var(--muted);font-size:14px;font-weight:600}
+.kpi .v{font-size:34px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+.kpi .s{color:var(--muted);font-size:13px}
+.hbars{display:flex;flex-direction:column;gap:6px}
+.hbar{display:grid;grid-template-columns:minmax(120px,230px) 1fr 64px;align-items:center;gap:10px;font-size:15px;border-radius:8px;padding:2px 4px}
+.hbar:hover{background:#f4f2ec}
+.hbar .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar .tr{position:relative;height:20px;border-right:1.5px solid #bdb8ab}
+.hbar .fl{position:absolute;top:2px;bottom:2px;right:0;background:var(--green);border-radius:4px 0 0 4px;min-width:2px}
+.hbar .fl.lo{background:#c98a1b}
+.hbar .vl{font-weight:700;font-variant-numeric:tabular-nums}
+.hbar .sub{color:var(--muted);font-size:12px;font-weight:400;display:block}
+.cols{display:flex;align-items:flex-end;gap:14px;height:220px;padding:0 6px;border-bottom:1.5px solid #bdb8ab}
+.cols .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.cols .c .b{width:min(70px,80%);background:var(--green);border-radius:4px 4px 0 0;min-height:2px}
+.cols .c .n{font-weight:700}
+.cols-l{display:flex;gap:14px;padding:6px 6px 0}
+.cols-l span{flex:1;text-align:center;color:var(--muted);font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:820px){.two{grid-template-columns:1fr}}
+.rep-head{display:none;align-items:center;gap:14px;margin-bottom:12px}
+.rep-head img{width:64px;height:64px}
+table.rt th{background:#f4f2ec;position:sticky;top:0}
+table.rt td.n{font-variant-numeric:tabular-nums;font-weight:700}
+.tbl-wrap{overflow-x:auto}
+.cert-thumb{width:100%;max-height:70vh;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header.bar,.no-print,#mockBanner{display:none !important}
+  main{max-width:none;padding:0}
+  .panel{break-inside:avoid;border-color:#ccc}
+  .rep-head{display:flex}
+  .hbar:hover{background:none}
+}
 .link-box{direction:ltr;text-align:left;font-family:ui-monospace,monospace;font-size:13px;background:#f4f2ec;border-radius:10px;padding:10px;word-break:break-all;margin:8px 0}
 table{width:100%;border-collapse:collapse}
 th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size:15px}
@@ -105,6 +145,8 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <button class="btn ghost hidden" id="bHome">بدء اختبار</button>
   <button class="btn ghost hidden" id="bWritten">درجات الكتابي</button>
   <button class="btn ghost hidden" id="bRecords">سجلّ الطلاب</button>
+  <button class="btn ghost hidden" id="bReports">التقارير</button>
+  <button class="btn ghost hidden" id="bCerts">الشهادات</button>
   <button class="btn ghost hidden" id="bAdmin">الإدارة</button>
   <button class="btn ghost hidden" id="bOut">خروج</button>
 </header>
@@ -172,6 +214,31 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <div class="panel"><div class="list" id="recList"><span class="muted">اختر طالبًا.</span></div></div>
   </section>
 
+  <!-- التقارير -->
+  <section id="vReports" class="hidden">
+    <div class="panel no-print">
+      <h2>التقارير</h2>
+      <div class="row">
+        <div><label class="f" for="rpCohort">الدفعة</label><select id="rpCohort"></select></div>
+        <div><label class="f" for="rpRiwaya">الرواية</label><select id="rpRiwaya"></select></div>
+        <button class="btn solid" id="bRpPrint">طباعة التقرير أو حفظه PDF</button>
+        <button class="btn" id="bRpCsv">تنزيل الجدول (Excel)</button>
+      </div>
+      <p class="muted">تُحسب لكل طالب آخر نتيجة مكتملة له في كل رواية. النتيجة من 100 = (الكتابي + الشفاهي) ÷ الدرجة الكاملة × 100.</p>
+    </div>
+    <div id="rpBody"></div>
+  </section>
+
+  <!-- الشهادات -->
+  <section id="vCerts" class="hidden">
+    <div class="panel">
+      <h2>الشهادات الصادرة</h2>
+      <div class="row"><div><label class="f" for="ctSearch">بحث باسم الطالب أو رقم الشهادة</label><input type="text" id="ctSearch" autocomplete="off"></div></div>
+      <p class="muted">تصدر الشهادة من «سجلّ الطلاب» بعد اكتمال الاختبار، ثم تظهر هنا. كل شهادة تُفتح بالبيانات التي صدرت بها.</p>
+      <div class="list" id="ctList" style="margin-top:12px"></div>
+    </div>
+  </section>
+
   <!-- الإدارة -->
   <section id="vAdmin" class="hidden">
     <div class="panel">
@@ -221,9 +288,25 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
           <div><label class="f" for="cCourse">اسم الدورة</label><input type="text" id="cCourse"></div>
         </div>
         <div class="row">
-          <div><label class="f" for="cMgr">مديرة القسم</label><input type="text" id="cMgr"></div>
-          <div><label class="f" for="cDir">مديرة المعهد</label><input type="text" id="cDir"></div>
+          <div><label class="f" for="cSheikha">المشرفة كما تُذكر في نص الشهادة</label><input type="text" id="cSheikha"></div>
+          <div><label class="f" for="cTeacher">اسم المعلم(ة) الافتراضي</label><input type="text" id="cTeacher"></div>
         </div>
+        <p class="muted" style="margin:14px 0 0">العناوين تُكتب كما تريدها أن تظهر (مثلًا: مدير ← مديرة، المعلم ← المعلمة).</p>
+        <div class="row">
+          <div><label class="f" for="cTeachT">عنوان المعلم (فارغ = بحسب الاختيار)</label><input type="text" id="cTeachT" placeholder="المعلمة / المعلم"></div>
+          <div><label class="f" for="cMgrT">العنوان الأوسط</label><input type="text" id="cMgrT"></div>
+          <div><label class="f" for="cMgr">الاسم تحته</label><input type="text" id="cMgr"></div>
+        </div>
+        <div class="row">
+          <div><label class="f" for="cDirT">العنوان الأيسر (فوق الختم)</label><input type="text" id="cDirT"></div>
+          <div><label class="f" for="cDir">الاسم تحته</label><input type="text" id="cDir"></div>
+        </div>
+        <div class="row">
+          <div><label class="f" for="cDateL">نص التاريخ</label><input type="text" id="cDateL"></div>
+          <div><label class="f" for="cNumL">نص رقم الشهادة</label><input type="text" id="cNumL"></div>
+        </div>
+        <p class="muted" style="margin:14px 0 0">التقدير التلقائي: اكتب أقل نسبة لكل تقدير. إن تُركت فارغة لا يُملأ التقدير تلقائيًا.</p>
+        <div class="row" id="cGrades"></div>
         <div style="margin-top:12px"><button class="btn solid">حفظ</button> <span class="muted" id="cMsg"></span></div>
       </form>
     </div>
@@ -314,6 +397,23 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
       <input type="text" id="vGrade" list="gradeList" required placeholder="اختر أو اكتب">
       <datalist id="gradeList"></datalist>
       <label class="f" for="vDate">التاريخ</label><input type="text" id="vDate" required>
+      <div style="margin-top:10px"><button type="button" class="btn" id="bFill" style="width:100%">تعبئة من بيانات الاختبار</button></div>
+      <details class="titles">
+        <summary>العناوين والأسماء الثابتة (للتعديل)</summary>
+        <label class="f" for="tTeachT">عنوان المعلم</label><input type="text" id="tTeachT">
+        <label class="f" for="tMgrT">العنوان الأوسط</label><input type="text" id="tMgrT">
+        <label class="f" for="tMgr">الاسم تحته</label><input type="text" id="tMgr">
+        <label class="f" for="tDirT">العنوان الأيسر</label><input type="text" id="tDirT">
+        <label class="f" for="tDir">الاسم تحته</label><input type="text" id="tDir">
+        <label class="f" for="tInst">اسم الجهة</label><input type="text" id="tInst">
+        <label class="f" for="tSup">سطر الإشراف</label><input type="text" id="tSup">
+        <label class="f" for="tSheikha">المشرفة في نص الشهادة</label><input type="text" id="tSheikha">
+        <label class="f" for="tDept">القسم</label><input type="text" id="tDept">
+        <label class="f" for="tCourse">اسم الدورة</label><input type="text" id="tCourse">
+        <label class="f" for="tDateL">نص التاريخ</label><input type="text" id="tDateL">
+        <label class="f" for="tNumL">نص رقم الشهادة</label><input type="text" id="tNumL">
+        <div style="margin:10px 0 6px" class="hidden" id="tSaveWrap"><button type="button" class="btn" id="bSaveTpl" style="width:100%">حفظها إعدادًا ثابتًا لكل الشهادات</button></div>
+      </details>
       <div class="err-msg" id="vErr"></div>
       <div class="row" style="margin-top:8px">
         <button type="button" class="btn" id="bPreview">معاينة الشهادة</button>
@@ -325,11 +425,23 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   </div>
 </div></div>
 
+<!-- عرض شهادة صادرة -->
+<div class="modal hidden" id="mPdf"><div class="box wide">
+  <h2 id="pdfTitle"></h2>
+  <img id="pdfImg" class="cert-thumb" alt="صورة الشهادة">
+  <div class="row" style="margin-top:12px">
+    <button class="btn solid" id="bPdfOpen">فتح ملف PDF</button>
+    <button class="btn" id="bPdfDown">تحميل PDF</button>
+    <button class="btn ghost" id="bPdfClose">إغلاق</button>
+  </div>
+  <div class="muted" id="pdfMsg"></div>
+</div></div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=571bb15b"></script>
+<script src="api.js?v=221e8bba"></script>
 <script src="frame.js?v=1f611f23"></script>
-<script src="cert.js?v=34b1b269"></script>
+<script src="cert.js?v=05806af1"></script>
 <script src="../lessons.js?v=9e08f266"></script>
 <script>
 "use strict";
@@ -372,12 +484,12 @@ addEventListener("online", () => { if (failed.length) scheduleRetry(); });
 addEventListener("beforeunload", e => { if (pending || failed.length) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ───── التنقل بين الشاشات ───── */
-const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vRecords", "vAdmin"];
+const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vRecords", "vReports", "vCerts", "vAdmin"];
 function show(v) {
   VIEWS.forEach(x => $(x).classList.toggle("hidden", x !== v));
   $("vExam").classList.add("hidden");
   const inApp = me && me.isExaminer;
-  ["bHome", "bWritten", "bRecords", "bOut"].forEach(b => $(b).classList.toggle("hidden", !inApp && b !== "bOut"));
+  ["bHome", "bWritten", "bRecords", "bReports", "bCerts", "bOut"].forEach(b => $(b).classList.toggle("hidden", !inApp && b !== "bOut"));
   $("bOut").classList.toggle("hidden", !me);
   $("bAdmin").classList.toggle("hidden", !(me && me.isAdmin));
 }
@@ -428,6 +540,8 @@ $("bOut").onclick = async () => { await api.signOut(); me = null; location.reloa
 $("bHome").onclick = () => { show("vStart"); onPick(); };
 $("bRecords").onclick = () => { show("vRecords"); renderRecords(); };
 $("bWritten").onclick = () => { show("vWritten"); renderWritten(); };
+$("bReports").onclick = () => { show("vReports"); renderReports(); };
+$("bCerts").onclick = () => { show("vCerts"); renderCerts(); };
 async function renderWritten() {
   await loadBasics();
   const wm = settings && settings.written_max != null ? +settings.written_max : null;
@@ -688,6 +802,7 @@ async function renderRecords() {
   const sid = $("rStudent").value, box = $("recList");
   if (!sid) { box.innerHTML = '<span class="muted">اختر طالبًا.</span>'; return; }
   const list = await api.listSessions({ studentId: sid });
+  list.forEach(x => sessStudent[x.id] = x.student_id);
   box.innerHTML = list.length ? "" : '<span class="muted">لا توجد اختبارات لهذا الطالب.</span>';
   for (const x of list) {
     const done = x.status === "graded";
@@ -706,18 +821,43 @@ async function renderRecords() {
 }
 
 /* ───── الشهادة ───── */
-let certSess = null;
+let certSess = null; const sessStudent = {};
 function certTemplate() { return Object.assign({}, ExamCert.DEFAULTS, (settings && settings.cert_template) || {}); }
-async function openCert(x) {
-  certSess = x;
-  const t = certTemplate();
-  $("vName").value = stName(x.student_id); $("vRiwaya").value = rwName(x.riwaya_id);
-  $("vTeacher").value = t.teacherName || ""; $("vTGender").value = t.teacherGender || "f"; $("vGender").value = "m";
+const TPL_FIELDS = [["tTeachT", "teacherTitle"], ["tMgrT", "managerTitle"], ["tMgr", "managerName"], ["tDirT", "directorTitle"], ["tDir", "directorName"],
+  ["tInst", "institute"], ["tSup", "supervision"], ["tSheikha", "sheikha"], ["tDept", "dept"], ["tCourse", "course"], ["tDateL", "dateLabel"], ["tNumL", "numberLabel"]];
+let certPrev = null;   // آخر شهادة صدرت لهذا الطالب (منها الجنس واسم المعلم)
+/* تعبئة الحقول المتغيرة من بيانات الاختبار والطالب والشهادات السابقة */
+function fillCert() {
+  const x = certSess, t = certTemplate(), pv = certPrev ? certPrev.data || {} : {};
+  $("vName").value = pv.name && certPrev.student_id === x.student_id ? pv.name : stName(x.student_id);
+  $("vRiwaya").value = rwName(x.riwaya_id);
+  $("vGender").value = pv.gender || "m";
+  $("vTeacher").value = pv.teacherName || t.teacherName || "";
+  $("vTGender").value = pv.teacherGender || t.teacherGender || "f";
   const tot = (+x.written) + (+x.oral), mx = (+x.written_max) + (+x.oral_max);
-  $("vPercent").value = mx ? String(Math.round(tot / mx * 1000) / 10) : "";
-  $("vGrade").value = ""; $("gradeList").innerHTML = ExamCert.GRADES.map(g => '<option value="' + esc(g) + '">').join("");
+  const pct = mx ? Math.round(tot / mx * 1000) / 10 : "";
+  $("vPercent").value = String(pct);
+  $("vGrade").value = ExamCert.gradeFor(pct, t.gradeMins) || "";
   $("vDate").value = new Date().toLocaleDateString("en-GB").split("/").join(" / ");
+  TPL_FIELDS.forEach(([id, k]) => $(id).value = t[k] || "");
+  if (!t.teacherTitle) $("tTeachT").value = ExamCert.teacherTitle({ teacherGender: $("vTGender").value });
   $("vErr").textContent = "";
+}
+$("bFill").onclick = () => { fillCert(); preview(); };
+$("vTGender").addEventListener("change", () => { const v = $("tTeachT").value.trim(); if (!v || v === "المعلم" || v === "المعلمة") $("tTeachT").value = ExamCert.teacherTitle({ teacherGender: $("vTGender").value }); });
+$("bSaveTpl").onclick = async () => {
+  const t = Object.assign({}, (settings && settings.cert_template) || {});
+  TPL_FIELDS.forEach(([id, k]) => t[k] = $(id).value.trim());
+  if (t.teacherTitle === "المعلم" || t.teacherTitle === "المعلمة") t.teacherTitle = "";
+  try { await api.saveSettings({ cert_template: t }); settings = await api.getSettings(); $("certMsg").textContent = "حُفظت العناوين لكل الشهادات القادمة ✓"; }
+  catch (e) { $("vErr").textContent = "لم تُحفظ: " + e.message; }
+};
+async function openCert(x) {
+  certSess = x; certPrev = null;
+  $("gradeList").innerHTML = ExamCert.GRADES.map(g => '<option value="' + esc(g) + '">').join("");
+  $("tSaveWrap").classList.toggle("hidden", !me.isAdmin);
+  try { const all = await api.listAllCertificates(); certPrev = all.find(c => c.session_id === x.id) || all.find(c => sessStudent[c.session_id] === x.student_id) || null; if (certPrev) certPrev.student_id = sessStudent[certPrev.session_id]; } catch (e) {}
+  fillCert();
   const prev = await api.listCertificates(x.id);
   $("certMsg").textContent = prev.length ? "صدرت لهذا الاختبار " + prev.length + " شهادة؛ آخرها رقم " + prev[0].number + " في " + fmtDate(prev[0].issued_at) + "." : "لم تصدر شهادة لهذا الاختبار بعد.";
   $("mCert").classList.remove("hidden");
@@ -725,6 +865,7 @@ async function openCert(x) {
 }
 function certData(number) {
   const t = certTemplate();
+  TPL_FIELDS.forEach(([id, k]) => t[k] = $(id).value.trim());
   return Object.assign({}, t, { name: $("vName").value.trim(), gender: $("vGender").value, riwaya: $("vRiwaya").value.trim(),
     teacherName: $("vTeacher").value.trim(), teacherGender: $("vTGender").value, percent: $("vPercent").value.trim(),
     grade: $("vGrade").value.trim(), date: $("vDate").value.trim(), number: number || "" });
@@ -749,6 +890,154 @@ $("bIssue").onclick = async () => {
   } catch (e) { $("vErr").textContent = "لم تصدر الشهادة: " + e.message; }
   finally { $("bIssue").disabled = false; }
 };
+
+/* ───── التقارير ───── */
+const r1 = v => Math.round(v * 10) / 10;
+const arNum = v => String(v).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+let repRows = [], repFirst = true;
+function hbars(items, max, unit) {
+  return '<div class="hbars">' + items.map(it => {
+    const w = max > 0 ? Math.max(0, Math.min(100, it.v / max * 100)) : 0;
+    return '<div class="hbar" title="' + esc(it.name + ": " + it.v + (unit || "") + (it.sub ? " — " + it.sub : "")) + '"><span class="nm">' + esc(it.name) + (it.sub ? '<span class="sub">' + esc(it.sub) + "</span>" : "") +
+      '</span><span class="tr"><span class="fl" style="width:' + w + '%"></span></span><span class="vl">' + esc(it.v) + esc(unit || "") + "</span></div>";
+  }).join("") + "</div>";
+}
+async function renderReports() {
+  $("rpBody").innerHTML = '<div class="panel muted">جارٍ تحميل البيانات…</div>';
+  await loadBasics();
+  const [sess, certs, mk] = await Promise.all([api.listSessions({}), api.listAllCertificates().catch(() => []), api.listAllMarks().catch(() => [])]);
+  const cohorts = [...new Set(allStudents.map(s => s.cohort || ""))];
+  const keepC = $("rpCohort").value, keepR = $("rpRiwaya").value;
+  $("rpCohort").innerHTML = '<option value="*">كل الدفعات</option>' + cohorts.map(c => '<option value="' + esc(c) + '">' + esc(c || "بلا دفعة") + "</option>").join("");
+  $("rpRiwaya").innerHTML = '<option value="">كل الروايات</option>' + riwayat.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + "</option>").join("");
+  if (repFirst) { const c = cohorts.find(c => c && c !== "تجريبي"); $("rpCohort").value = c != null ? c : "*"; repFirst = false; }
+  else { $("rpCohort").value = keepC; $("rpRiwaya").value = keepR; }
+  const co = $("rpCohort").value, rw = $("rpRiwaya").value;
+  const inC = s => co === "*" || (s.cohort || "") === co;
+  const studs = allStudents.filter(inC), sIds = new Set(studs.map(s => s.id));
+  // آخر نتيجة مكتملة لكل طالب في كل رواية
+  const latest = {};
+  sess.filter(x => x.status === "graded" && sIds.has(x.student_id) && (!rw || x.riwaya_id === rw)).forEach(x => {
+    const k = x.student_id + "|" + x.riwaya_id, t = x.graded_at || x.updated_at || x.started_at;
+    if (!latest[k] || t > (latest[k].graded_at || latest[k].updated_at || latest[k].started_at)) latest[k] = x;
+  });
+  const certBy = {}; certs.forEach(c => { if (!certBy[c.session_id] || c.number > certBy[c.session_id].number) certBy[c.session_id] = c; });
+  const mkBy = {}; mk.forEach(m => { const k = m.session_id; (mkBy[k] = mkBy[k] || []).push(m.lesson); });
+  const st = id => allStudents.find(s => s.id === id) || {};
+  repRows = Object.values(latest).map(x => {
+    const tot = (+x.written) + (+x.oral), mx = (+x.written_max) + (+x.oral_max), c = certBy[x.id];
+    return { sid: x.id, name: st(x.student_id).name || "؟", cohort: st(x.student_id).cohort || "", riwaya: rwName(x.riwaya_id), w: +x.written, wm: +x.written_max, o: +x.oral, om: +x.oral_max,
+      tot: r1(tot), mx, pct: mx ? r1(tot / mx * 100) : 0, date: x.graded_at || x.started_at, cert: c ? c.number : "", grade: c && c.data ? c.data.grade || "" : "", scores: x.lesson_scores || {}, marks: mkBy[x.id] || [], student_id: x.student_id };
+  }).sort((a, b) => b.pct - a.pct || a.name.localeCompare(b.name, "ar"));
+  const tested = new Set(repRows.map(r => r.student_id));
+  const waiting = studs.filter(s => s.active !== false && !tested.has(s.id));
+  const nAct = studs.filter(s => s.active !== false || tested.has(s.id)).length;
+  const head = '<div class="rep-head"><img src="logo.png" alt=""><div><div style="font-weight:700;font-size:20px">' + esc(certTemplate().institute) + '</div><div>تقرير نتائج اختبار حلقة التهجي — ' +
+    esc(co === "*" ? "كل الدفعات" : (co || "بلا دفعة")) + " • " + esc(rw ? rwName(rw) : "كل الروايات") + '</div><div class="muted">' + esc(fmtDate(new Date().toISOString())) + "</div></div></div>";
+  if (!repRows.length) {
+    $("rpBody").innerHTML = head + '<div class="panel"><b>لا توجد نتائج مكتملة بعد لهذا الاختيار.</b><p class="muted">تظهر النتائج هنا بعد «إنهاء الاختبار وإدخال الدرجات».</p>' +
+      (waiting.length ? '<p class="muted">لم يُختبر بعد: ' + waiting.length + " طالبًا.</p>" : "") + "</div>";
+    return;
+  }
+  const pcts = repRows.map(r => r.pct), avg = r1(pcts.reduce((a, b) => a + b, 0) / pcts.length);
+  const wAvg = r1(repRows.reduce((a, r) => a + (r.wm ? r.w / r.wm * 100 : 0), 0) / repRows.length);
+  const oAvg = r1(repRows.reduce((a, r) => a + (r.om ? r.o / r.om * 100 : 0), 0) / repRows.length);
+  const nCert = repRows.filter(r => r.cert).length;
+  const kpi = (l, v, sub) => '<div class="kpi"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(sub || "") + "</div></div>";
+  let h = head + '<div class="kpis">' +
+    kpi("طلاب اختُبروا", tested.size, "من " + nAct + " طالبًا") +
+    kpi("لم يُختبروا بعد", waiting.length, "") +
+    kpi("متوسط النتيجة", avg, "من 100") +
+    kpi("أعلى نتيجة", Math.max(...pcts), "من 100") +
+    kpi("أدنى نتيجة", Math.min(...pcts), "من 100") +
+    kpi("متوسط الكتابي", wAvg + "٪", "من درجته الكاملة") +
+    kpi("متوسط الشفاهي", oAvg + "٪", "من درجته الكاملة") +
+    kpi("شهادات صدرت", nCert, "من " + repRows.length + " نتيجة") + "</div>";
+  // نتيجة كل طالب
+  h += '<div class="panel"><h2>نتيجة كل طالب من 100</h2>' + hbars(repRows.map(r => ({ name: r.name, sub: (rw ? "" : r.riwaya) + (r.grade ? (rw ? "" : " • ") + r.grade : ""), v: r.pct })), 100) + "</div>";
+  // التوزيع
+  const bands = [["أقل من 50", 0, 50], ["50–59", 50, 60], ["60–69", 60, 70], ["70–79", 70, 80], ["80–89", 80, 90], ["90–100", 90, 101]];
+  const cnt = bands.map(([, a, b]) => pcts.filter(p => p >= a && p < b).length), cm = Math.max(1, ...cnt);
+  h += '<div class="two"><div class="panel"><h2>توزيع النتائج (عدد الطلاب)</h2><div class="cols">' +
+    bands.map((b, i) => '<div class="c" title="' + esc(b[0] + ": " + cnt[i] + " طالب") + '"><span class="n">' + cnt[i] + '</span><div class="b" style="height:' + (cnt[i] / cm * 85) + '%"></div></div>').join("") +
+    '</div><div class="cols-l">' + bands.map(b => "<span>" + esc(b[0]) + "</span>").join("") + "</div></div>";
+  // التقديرات
+  const gc = {}; repRows.forEach(r => { const g = r.grade || "لم تصدر شهادة"; gc[g] = (gc[g] || 0) + 1; });
+  const gOrder = ExamCert.GRADES.concat(Object.keys(gc).filter(g => !ExamCert.GRADES.includes(g)));
+  const gItems = gOrder.filter(g => gc[g]).map(g => ({ name: g, v: gc[g] }));
+  h += '<div class="panel"><h2>التقديرات في الشهادات</h2>' + hbars(gItems, Math.max(...gItems.map(x => x.v)), "") + "</div></div>";
+  // الدروس
+  const Ls = (window.TAHAJJI_LESSONS || []);
+  const pageL = {}; PAGES.forEach(p => pageL[p.file] = p.lesson.n);
+  const lItems = Ls.map(L => {
+    const mxL = lessonMax(L.n), got = repRows.filter(r => r.scores[L.n] != null);
+    const avgL = mxL && got.length ? r1(got.reduce((a, r) => a + (+r.scores[L.n]) / mxL * 100, 0) / got.length) : null;
+    const mAvg = r1(repRows.reduce((a, r) => a + r.marks.filter(f => pageL[f] === L.n).length, 0) / repRows.length);
+    return { name: L.name + " · " + L.title, v: avgL, sub: mAvg ? "متوسط المربعات المعلَّمة: " + mAvg : "", mAvg };
+  });
+  const withV = lItems.filter(x => x.v != null);
+  if (withV.length) {
+    const weak = withV.slice().sort((a, b) => a.v - b.v).slice(0, 3);
+    h += '<div class="panel"><h2>متوسط الطلاب في كل درس (٪ من درجة الدرس)</h2><p class="muted">أضعف الدروس: ' + weak.map(x => esc(x.name) + " (" + x.v + "٪)").join("، ") + "</p>" + hbars(withV, 100, "٪") + "</div>";
+  }
+  const mItems = lItems.filter(x => x.mAvg > 0).map(x => ({ name: x.name, v: x.mAvg }));
+  if (mItems.length) h += '<div class="panel"><h2>متوسط المربعات المعلَّمة بالأحمر في كل درس</h2><p class="muted">عدد المربعات التي علّمها الممتحن للطالب الواحد في المتوسط؛ كلما زاد كان الدرس أصعب على الطلاب.</p>' + hbars(mItems, Math.max(...mItems.map(x => x.v)), "") + "</div>";
+  // الجدول
+  h += '<div class="panel"><h2>جدول النتائج</h2><div class="tbl-wrap"><table class="rt"><thead><tr><th>#</th><th>الطالب</th>' + (co === "*" ? "<th>الدفعة</th>" : "") + "<th>الرواية</th><th>الكتابي</th><th>الشفاهي</th><th>المجموع</th><th>من 100</th><th>التقدير</th><th>الشهادة</th><th>التاريخ</th></tr></thead><tbody>" +
+    repRows.map((r, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(r.name) + "</td>" + (co === "*" ? "<td>" + esc(r.cohort) + "</td>" : "") + "<td>" + esc(r.riwaya) + '</td><td class="n">' + esc(r.w) + " / " + esc(r.wm) + '</td><td class="n">' + esc(r.o) + " / " + esc(r.om) +
+      '</td><td class="n">' + esc(r.tot) + " / " + esc(r.mx) + '</td><td class="n">' + esc(r.pct) + "</td><td>" + esc(r.grade) + "</td><td>" + (r.cert ? "رقم " + esc(r.cert) : "—") + "</td><td>" + esc(fmtDate(r.date)) + "</td></tr>").join("") + "</tbody></table></div></div>";
+  if (waiting.length) h += '<div class="panel"><h2>لم يُختبروا بعد (' + waiting.length + ")</h2><p>" + waiting.map(s => esc(s.name)).join("، ") + "</p></div>";
+  $("rpBody").innerHTML = h;
+}
+$("rpCohort").onchange = renderReports; $("rpRiwaya").onchange = renderReports;
+$("bRpPrint").onclick = () => print();
+$("bRpCsv").onclick = () => {
+  const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  const rows = [["#", "الطالب", "الدفعة", "الرواية", "الكتابي", "من", "الشفاهي", "من", "المجموع", "من", "النتيجة من 100", "التقدير", "رقم الشهادة", "التاريخ"]]
+    .concat(repRows.map((r, i) => [i + 1, r.name, r.cohort, r.riwaya, r.w, r.wm, r.o, r.om, r.tot, r.mx, r.pct, r.grade, r.cert, fmtDate(r.date)]));
+  const blob = new Blob(["﻿" + rows.map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "تقرير نتائج التهجي.csv"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+};
+
+/* ───── الشهادات الصادرة ───── */
+let certCache = [], pdfNow = null;
+async function renderCerts() {
+  $("ctList").innerHTML = '<span class="muted">جارٍ التحميل…</span>';
+  await loadBasics();
+  try { certCache = await api.listAllCertificates(); } catch (e) { $("ctList").innerHTML = '<span class="err-msg">' + esc(e.message) + "</span>"; return; }
+  drawCertList();
+}
+function drawCertList() {
+  const q = arNum($("ctSearch").value.trim());
+  const list = certCache.filter(c => !q || String(c.number) === q || ((c.data && c.data.name) || "").includes(q));
+  const box = $("ctList"); box.innerHTML = list.length ? "" : '<span class="muted">' + (certCache.length ? "لا توجد شهادة بهذا البحث." : "لم تصدر أي شهادة بعد.") + "</span>";
+  list.forEach(c => {
+    const d = c.data || {};
+    const it = document.createElement("div"); it.className = "item";
+    it.innerHTML = '<div class="grow"><b>' + esc(d.name || "؟") + '</b> <span class="tag graded">رقم ' + esc(c.number) + '</span><div class="muted">رواية ' + esc(d.riwaya || "") + " • " + esc(d.percent || "") + "٪ • " + esc(d.grade || "") + " • صدرت " + esc(fmtDate(c.issued_at)) + "</div></div>";
+    const b1 = document.createElement("button"); b1.className = "btn solid"; b1.textContent = "عرض الشهادة"; b1.onclick = () => viewCert(c);
+    const b2 = document.createElement("button"); b2.className = "btn"; b2.textContent = "تحميل PDF"; b2.onclick = async () => { b2.disabled = true; try { const r = await certFile(c); downloadBlob(r.blob, r.fname); } finally { b2.disabled = false; } };
+    it.append(b1, b2); box.appendChild(it);
+  });
+}
+$("ctSearch").addEventListener("input", drawCertList);
+async function certFile(c) {
+  const cv = document.createElement("canvas"); cv.width = 3508; cv.height = 2480;
+  await ExamCert.draw(cv, Object.assign({}, c.data, { number: c.number }));
+  return { cv, blob: ExamCert.pdfFromCanvas(cv), fname: "شهادة " + c.number + " - " + ((c.data && c.data.name) || "") + ".pdf" };
+}
+function downloadBlob(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+async function viewCert(c) {
+  $("pdfTitle").textContent = "الشهادة رقم " + c.number + " — " + ((c.data && c.data.name) || "");
+  $("pdfImg").removeAttribute("src"); $("pdfMsg").textContent = "جارٍ التجهيز…"; $("mPdf").classList.remove("hidden");
+  if (pdfNow) URL.revokeObjectURL(pdfNow.url);
+  const r = await certFile(c);
+  pdfNow = Object.assign(r, { url: URL.createObjectURL(r.blob) });
+  $("pdfImg").src = r.cv.toDataURL("image/jpeg", 0.8); $("pdfMsg").textContent = "";
+}
+$("bPdfOpen").onclick = () => { if (pdfNow) window.open(pdfNow.url, "_blank"); };
+$("bPdfDown").onclick = () => { if (pdfNow) downloadBlob(pdfNow.blob, pdfNow.fname); };
+$("bPdfClose").onclick = () => $("mPdf").classList.add("hidden");
 
 /* ───── الإدارة ───── */
 async function renderAdmin() {
@@ -778,13 +1067,20 @@ async function renderAdmin() {
   const lm = settings.lesson_max || {};
   $("aLessons").innerHTML = (window.TAHAJJI_LESSONS || []).map(L => '<div class="item"><div class="grow">' + esc(L.name + " · " + L.title) + '</div><input type="text" inputmode="decimal" data-n="' + L.n + '" style="max-width:110px;text-align:center;font-weight:700" value="' + esc(lm[L.n] != null ? lm[L.n] : "") + '"></div>').join("");
   const t = certTemplate(); $("cInst").value = t.institute; $("cSup").value = t.supervision; $("cDept").value = t.dept; $("cCourse").value = t.course; $("cMgr").value = t.managerName; $("cDir").value = t.directorName;
+  $("cSheikha").value = t.sheikha || ""; $("cTeacher").value = t.teacherName || ""; $("cTeachT").value = t.teacherTitle || ""; $("cMgrT").value = t.managerTitle || ""; $("cDirT").value = t.directorTitle || ""; $("cDateL").value = t.dateLabel || ""; $("cNumL").value = t.numberLabel || "";
+  const gm = t.gradeMins || {};
+  $("cGrades").innerHTML = ExamCert.GRADES.map((g, i) => '<div><label class="f" for="cGm' + i + '">' + esc(g) + ' من</label><input type="text" inputmode="decimal" id="cGm' + i + '" data-g="' + esc(g) + '" value="' + esc(gm[g] != null ? gm[g] : "") + '" placeholder="٪"></div>').join("");
   try { const ex = await api.listExaminers(); $("aExList").innerHTML = ex.map(x => '<div class="item">' + esc(x.display_name || x.user_id) + (x.is_admin ? ' <span class="tag graded">مدير</span>' : "") + "</div>").join(""); } catch (e) {}
 }
 const adminDo = (form, fn) => $(form).addEventListener("submit", async e => { e.preventDefault(); $("aErr").textContent = ""; try { await fn(); await renderAdmin(); } catch (err) { $("aErr").textContent = err.message; } });
 adminDo("fStudent", async () => { const names = $("aStudent").value.split(/\n+/).map(x => x.replace(/^[\s\d٠-٩.\-–)]+/, "").trim()).filter(Boolean); if (!names.length) throw new Error("اكتب اسمًا واحدًا على الأقل"); const known = new Set(allStudents.map(s => s.name)); const fresh = names.filter(n => !known.has(n)); if (fresh.length) await api.addStudents(fresh, $("aCohort").value.trim()); $("aStudent").value = ""; $("aErr").textContent = "أُضيف " + fresh.length + " اسمًا" + (names.length > fresh.length ? " (وتُرك " + (names.length - fresh.length) + " لأنه موجود مسبقًا)" : ""); });
 adminDo("fRiwaya", async () => { await api.addRiwaya($("aRiwaya").value.trim()); $("aRiwaya").value = ""; });
 adminDo("fMax", async () => { const w = num($("aWmax").value), o = num($("aOmax").value); if (!(w > 0 && o > 0)) throw new Error("اكتب درجتين أكبر من صفر"); await api.saveSettings({ written_max: w, oral_max: o }); settings = await api.getSettings(); });
-adminDo("fCert", async () => { const t = Object.assign({}, (settings && settings.cert_template) || {}, { institute: $("cInst").value.trim(), supervision: $("cSup").value.trim(), dept: $("cDept").value.trim(), course: $("cCourse").value.trim(), managerName: $("cMgr").value.trim(), directorName: $("cDir").value.trim() }); await api.saveSettings({ cert_template: t }); $("cMsg").textContent = "حُفظ ✓"; });
+adminDo("fCert", async () => { const t = Object.assign({}, (settings && settings.cert_template) || {}, { institute: $("cInst").value.trim(), supervision: $("cSup").value.trim(), dept: $("cDept").value.trim(), course: $("cCourse").value.trim(), managerName: $("cMgr").value.trim(), directorName: $("cDir").value.trim(),
+  sheikha: $("cSheikha").value.trim(), teacherName: $("cTeacher").value.trim(), teacherTitle: $("cTeachT").value.trim(), managerTitle: $("cMgrT").value.trim(), directorTitle: $("cDirT").value.trim(), dateLabel: $("cDateL").value.trim(), numberLabel: $("cNumL").value.trim() });
+  const gm = {}; let bad = false; $("cGrades").querySelectorAll("input").forEach(i => { const v = i.value.trim(); if (v === "") return; const n = num(v); if (isNaN(n) || n < 0 || n > 100) bad = true; else gm[i.dataset.g] = n; });
+  if (bad) throw new Error("حدود التقدير نسب بين 0 و100"); t.gradeMins = gm;
+  await api.saveSettings({ cert_template: t }); $("cMsg").textContent = "حُفظ ✓"; });
 $("bAll").onclick = () => { const v = $("aAll").value.trim(); $("aLessons").querySelectorAll("input").forEach(i => i.value = v); };
 adminDo("fLessons", async () => { const lm = {}; let bad = false;
   $("aLessons").querySelectorAll("input").forEach(i => { const t = i.value.trim(); if (t === "") return; const v = num(t); if (!(v > 0)) bad = true; else lm[i.dataset.n] = v; });

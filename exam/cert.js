@@ -14,13 +14,24 @@
     course: "القاعدة النورانية",
     managerTitle: "مديرة القسم", managerName: "رشيدة بوركايك",
     directorTitle: "مديرة المعهد", directorName: "هالة علي سرحان",
-    teacherName: "", teacherGender: "f"
+    teacherName: "", teacherGender: "f",
+    teacherTitle: "",                       // فارغ = «المعلم» أو «المعلمة» بحسب الاختيار
+    dateLabel: "حُرِّرت في", numberLabel: "رقم الشهادة",
+    gradeMins: {}                           // أقل نسبة لكل تقدير، يضبطها المدير؛ فارغة = لا تعبئة تلقائية
   };
+  const teacherTitle = d => (d.teacherTitle || "").trim() || (d.teacherGender === "m" ? "المعلم" : "المعلمة");
+  /* التقدير من النسبة بحسب الحدود التي ضبطها المدير (لا حدود افتراضية) */
+  function gradeFor(pct, mins) {
+    pct = Number(pct); if (!mins || isNaN(pct)) return "";
+    const list = Object.keys(mins).filter(k => mins[k] !== "" && mins[k] != null && !isNaN(+mins[k])).sort((a, b) => +mins[b] - +mins[a]);
+    for (const k of list) if (pct >= +mins[k]) return k;
+    return "";
+  }
   const GRADES = ["ممتاز", "جيد جدًا", "جيد", "مقبول"];
 
   function bodyRuns(d) {
     const f = d.gender === "f";
-    const t = d.teacherGender === "m" ? "المعلم" : "المعلمة";
+    const t = teacherTitle(d);
     // كل عنصر: [نص, لون]؛ الأحمر للحقول المتغيرة كما في الشهادة السابقة
     return [
       ["تشهد إدارة " + d.institute + " تحت إشراف " + d.sheikha + " قسم " + d.dept + " بأن " + (f ? "الطالبة" : "الطالب"), INK],
@@ -115,12 +126,13 @@
     // التوقيعات (بلا رسم توقيع)
     const sy = Math.max(yEnd + 90, 1880);
     const cols = [
-      [W - 700, d.teacherGender === "m" ? "المعلم" : "المعلمة", d.teacherName],
+      [W - 700, teacherTitle(d), d.teacherName],
       [W / 2, d.managerTitle, d.managerName],
       [700, d.directorTitle, d.directorName]
     ];
     ctx.textAlign = "center";
     cols.forEach(([x, t, n]) => {
+      if (!t && !n) return;
       ctx.fillStyle = BLUE2; ctx.font = "700 72px 'Noto Kufi Arabic', Amiri, serif"; ctx.fillText(t, x, sy);
       ctx.fillStyle = INK; ctx.font = "700 70px Amiri, serif"; ctx.fillText(n || "", x, sy + 105);
     });
@@ -128,8 +140,8 @@
 
     // التاريخ ورقم الشهادة
     ctx.textAlign = "left"; ctx.fillStyle = INK; ctx.font = "700 66px Amiri, serif"; ctx.direction = "rtl";
-    ctx.fillText("حُرِّرت في: " + (d.date || ""), 300, H - 60);
-    if (d.number) { ctx.textAlign = "right"; ctx.font = "400 54px Amiri, serif"; ctx.fillStyle = "#555"; ctx.fillText("رقم الشهادة: " + d.number, W - 300, H - 60); }
+    ctx.fillText((d.dateLabel ? d.dateLabel + ": " : "") + (d.date || ""), 300, H - 60);
+    if (d.number) { ctx.textAlign = "right"; ctx.font = "400 54px Amiri, serif"; ctx.fillStyle = "#555"; ctx.fillText((d.numberLabel ? d.numberLabel + ": " : "") + d.number, W - 300, H - 60); }
     return canvas;
   }
 
@@ -155,5 +167,5 @@
     return new Blob(parts, { type: "application/pdf" });
   }
 
-  window.ExamCert = { draw, pdfFromCanvas, DEFAULTS, GRADES };
+  window.ExamCert = { draw, pdfFromCanvas, DEFAULTS, GRADES, gradeFor, teacherTitle };
 })();
