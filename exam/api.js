@@ -1,0 +1,145 @@
+/* طبقة البيانات لمنصة اختبار التهجي.
+   - Supabase: الوضع الحقيقي (قاعدة بيانات على الخادم، تسجيل دخول، صلاحيات).
+   - Mock: وضع تجريبي محلي للفحص فقط (?mock=1)، لا يُستعمل مع طلاب حقيقيين. */
+(function () {
+  "use strict";
+  const params = new URLSearchParams(location.search);
+  try { if (params.get("mock") === "1") sessionStorage.setItem("exam-mock", "1"); } catch (e) {}
+  let MOCK = false;
+  try { MOCK = sessionStorage.getItem("exam-mock") === "1"; } catch (e) {}
+
+  const cfg = window.EXAM_CONFIG || {};
+  const configured = !!(cfg.supabaseUrl && cfg.supabaseKey);
+
+  /* ───────────── Supabase ───────────── */
+  function supaApi() {
+    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+      auth: { persistSession: true, autoRefreshToken: true }
+    });
+    const ok = ({ data, error }) => { if (error) throw new Error(error.message || String(error)); return data; };
+    const channels = {};
+    function chan(token) {
+      if (!channels[token]) {
+        const ch = sb.channel("d-" + token, { config: { broadcast: { self: false } } });
+        channels[token] = { ch, ready: new Promise(res => ch.subscribe(st => { if (st === "SUBSCRIBED") res(); })) };
+      }
+      return channels[token];
+    }
+    return {
+      mode: "server",
+      async me() {
+        const { data } = await sb.auth.getSession();
+        const u = data && data.session && data.session.user;
+        if (!u) return null;
+        const ex = ok(await sb.from("examiners").select("*").eq("user_id", u.id).maybeSingle());
+        return { id: u.id, email: u.email, name: ex ? ex.display_name : "", isExaminer: !!ex, isAdmin: !!(ex && ex.is_admin) };
+      },
+      async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); return this.me(); },
+      async signOut() { await sb.auth.signOut(); },
+      async listStudents() { return ok(await sb.from("students").select("*").order("name")); },
+      async addStudent(name) { return ok(await sb.from("students").insert({ name }).select().single()); },
+      async renameStudent(id, name) { ok(await sb.from("students").update({ name }).eq("id", id)); },
+      async listRiwayat() { return ok(await sb.from("riwayat").select("*").order("created_at")); },
+      async addRiwaya(name) { return ok(await sb.from("riwayat").insert({ name }).select().single()); },
+      async getSettings() { return ok(await sb.from("settings").select("*").eq("id", 1).single()); },
+      async saveSettings(patch) { ok(await sb.from("settings").update(Object.assign({ updated_at: new Date().toISOString() }, patch)).eq("id", 1)); },
+      async listExaminers() { return ok(await sb.from("examiners").select("*").order("created_at")); },
+      async addExaminer(email, name, isAdmin) { ok(await sb.rpc("admin_add_examiner", { p_email: email, p_name: name, p_admin: !!isAdmin })); },
+      async listSessions(filter) {
+        let q = sb.from("sessions").select("id,student_id,riwaya_id,examiner_id,status,current_lesson,written,oral,written_max,oral_max,graded_at,started_at,updated_at").order("started_at", { ascending: false });
+        if (filter && filter.studentId) q = q.eq("student_id", filter.studentId);
+        if (filter && filter.riwayaId) q = q.eq("riwaya_id", filter.riwayaId);
+        return ok(await q);
+      },
+      async createSession(studentId, riwayaId, examinerId) {
+        return ok(await sb.from("sessions").insert({ student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId }).select().single());
+      },
+      async getSession(id) { return ok(await sb.from("sessions").select("*").eq("id", id).single()); },
+      async updateSession(id, patch) { ok(await sb.from("sessions").update(patch).eq("id", id)); },
+      async listMarks(sessionId) { return ok(await sb.from("marks").select("lesson,g").eq("session_id", sessionId)); },
+      async setMark(sessionId, lesson, g, on) {
+        if (on) ok(await sb.from("marks").upsert({ session_id: sessionId, lesson, g }, { onConflict: "session_id,lesson,g", ignoreDuplicates: true }));
+        else ok(await sb.from("marks").delete().match({ session_id: sessionId, lesson, g }));
+      },
+      async saveGrades(id, written, oral, wmax, omax, by) {
+        ok(await sb.from("sessions").update({ written, oral, written_max: wmax, oral_max: omax, status: "graded", graded_at: new Date().toISOString(), graded_by: by }).eq("id", id));
+        ok(await sb.from("grade_log").insert({ session_id: id, written, oral, written_max: wmax, oral_max: omax }));
+      },
+      async listCertificates(sessionId) { return ok(await sb.from("certificates").select("*").eq("session_id", sessionId).order("issued_at", { ascending: false })); },
+      async issueCertificate(sessionId, data) { return ok(await sb.from("certificates").insert({ session_id: sessionId, data }).select().single()); },
+      async setDisplay(token, sessionId, display) {
+        await this.updateSession(sessionId, { display });
+        try { const c = chan(token); await c.ready; c.ch.send({ type: "broadcast", event: "d", payload: display }); } catch (e) {}
+      },
+      /* شاشة الطالب: لا تحتاج تسجيل دخول، وترى بالرمز ما يُعرض فقط */
+      async displayFor(token) { return ok(await sb.rpc("display_for", { token })); },
+      watchDisplay(token, cb) { const c = chan(token); c.ch.on("broadcast", { event: "d" }, m => cb(m.payload)); }
+    };
+  }
+
+  /* ───────────── وضع تجريبي محلي (للفحص فقط) ───────────── */
+  function mockApi() {
+    const KEY = "exam-mock-db";
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+    const tok = () => Array.from(crypto.getRandomValues(new Uint8Array(24))).map(b => b.toString(16).padStart(2, "0")).join("");
+    function load() {
+      let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+      if (!d) {
+        d = { users: [{ id: "u-admin", email: "admin@test", pw: "test", name: "المدير", admin: true },
+                      { id: "u-ex2", email: "ex2@test", pw: "test", name: "ممتحن ثانٍ", admin: false }],
+              students: [], riwayat: [], settings: { id: 1, written_max: null, oral_max: null, cert_template: {} },
+              sessions: [], marks: [], log: [], certs: [], certNo: 0 };
+        localStorage.setItem(KEY, JSON.stringify(d));
+      }
+      return d;
+    }
+    const save = d => localStorage.setItem(KEY, JSON.stringify(d));
+    const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("exam-mock") : null;
+    const wait = () => new Promise(r => setTimeout(r, 40));
+    const cur = () => { try { return sessionStorage.getItem("exam-mock-user"); } catch (e) { return null; } };
+    function need() { const d = load(); const u = d.users.find(x => x.id === cur()); if (!u) throw new Error("غير مسجّل"); return { d, u }; }
+    return {
+      mode: "mock",
+      async me() { await wait(); const d = load(); const u = d.users.find(x => x.id === cur()); return u ? { id: u.id, email: u.email, name: u.name, isExaminer: true, isAdmin: u.admin } : null; },
+      async signIn(email, pw) { await wait(); const d = load(); const u = d.users.find(x => x.email === email && x.pw === pw); if (!u) throw new Error("Invalid login credentials"); sessionStorage.setItem("exam-mock-user", u.id); return this.me(); },
+      async signOut() { sessionStorage.removeItem("exam-mock-user"); },
+      async listStudents() { await wait(); return need().d.students.slice().sort((a, b) => a.name.localeCompare(b.name, "ar")); },
+      async addStudent(name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); const s = { id: uid(), name, notes: "", active: true, created_at: new Date().toISOString() }; d.students.push(s); save(d); return s; },
+      async renameStudent(id, name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); d.students.find(s => s.id === id).name = name; save(d); },
+      async listRiwayat() { await wait(); return need().d.riwayat; },
+      async addRiwaya(name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); if (d.riwayat.some(r => r.name === name)) throw new Error("الرواية موجودة"); const r = { id: uid(), name }; d.riwayat.push(r); save(d); return r; },
+      async getSettings() { await wait(); return need().d.settings; },
+      async saveSettings(p) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); Object.assign(d.settings, p); save(d); },
+      async listExaminers() { return need().d.users.map(u => ({ user_id: u.id, display_name: u.name, is_admin: u.admin })); },
+      async addExaminer(email, name, isAdmin) { const { d } = need(); d.users.push({ id: uid(), email, pw: "test", name, admin: !!isAdmin }); save(d); },
+      async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
+      async createSession(studentId, riwayaId, examinerId) { const { d } = need(); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId, status: "open", current_lesson: null, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); save(d); return s; },
+      async getSession(id) { await wait(); return need().d.sessions.find(s => s.id === id); },
+      async updateSession(id, p) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d } = need(); Object.assign(d.sessions.find(s => s.id === id), p, { updated_at: new Date().toISOString() }); save(d); },
+      async listMarks(sid) { await wait(); return need().d.marks.filter(m => m.session_id === sid); },
+      async setMark(sid, lesson, g, on) { await wait(); if (window.__mockOffline) throw new Error("Failed to fetch"); const { d } = need(); d.marks = d.marks.filter(m => !(m.session_id === sid && m.lesson === lesson && m.g === g)); if (on) d.marks.push({ session_id: sid, lesson, g }); save(d); },
+      async saveGrades(id, w, o, wm, om, by) {
+        const { d, u } = need(); const s = d.sessions.find(x => x.id === id);
+        if (s.status === "graded" && !(u.admin || s.examiner_id === u.id)) throw new Error("ليس لديك صلاحية تعديل هذه النتيجة");
+        if (w > wm || o > om) throw new Error("violates check constraint");
+        Object.assign(s, { written: w, oral: o, written_max: wm, oral_max: om, status: "graded", graded_at: new Date().toISOString(), graded_by: by }); d.log.push({ session_id: id, w, o }); save(d);
+      },
+      async listCertificates(sid) { return need().d.certs.filter(c => c.session_id === sid); },
+      async issueCertificate(sid, data) { const { d } = need(); d.certNo++; const c = { id: uid(), number: d.certNo, session_id: sid, data, issued_at: new Date().toISOString() }; d.certs.unshift(c); save(d); return c; },
+      async setDisplay(token, sid, display) { await this.updateSession(sid, { display }); if (bc) bc.postMessage({ token, display }); },
+      async displayFor(token) { await wait(); const s = load().sessions.find(x => x.display_token === token && token.length >= 40); return s ? s.display : null; },
+      watchDisplay(token, cb) { if (bc) bc.onmessage = e => { if (e.data && e.data.token === token) cb(e.data.display); }; }
+    };
+  }
+
+  window.ExamApi = {
+    configured: configured || MOCK,
+    mock: MOCK,
+    create() {
+      if (MOCK) return mockApi();
+      if (!configured) return null;
+      if (!window.supabase) throw new Error("تعذّر تحميل مكتبة الاتصال بالخادم. تأكد من الإنترنت ثم أعد تحميل الصفحة.");
+      return supaApi();
+    }
+  };
+})();

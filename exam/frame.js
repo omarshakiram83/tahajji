@@ -1,0 +1,107 @@
+/* التحكم في صفحة الدرس داخل إطار (iframe) — الصفحة نفسها بخطها وتشكيلها وألوانها، بلا تغيير في نصوصها.
+   ExamFrame.attach(iframe, {exam:true, onSingle(g), onDouble(g)}) → يعيد وعدًا بكائن التحكم بعد تحميل الدرس. */
+(function () {
+  "use strict";
+  const CSS = `
+  html{-webkit-text-size-adjust:100%}
+  #ctl, #side, #nav, .nav, #hint{display:none !important}
+  .g{touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer}
+  .g.mk{border-color:#d8232a !important; box-shadow:0 0 0 4px #d8232a, inset 0 0 0 2px #d8232a !important}
+  body.exam-only{background:#fff !important}
+  body.exam-only *{visibility:hidden !important}
+  body.exam-only .g.only, body.exam-only .g.only *{visibility:visible !important}
+  body.exam-only .g.only img.bk.s{display:none !important}
+  body.exam-only .g.only{position:fixed !important; left:3vw !important; right:3vw !important; top:6vh !important; bottom:6vh !important;
+     width:auto !important; height:auto !important; margin:0 !important; z-index:9999 !important; display:flex !important;
+     align-items:center !important; justify-content:center !important; background:#fff !important; border:0 !important;
+     box-shadow:none !important; transform:none !important; grid-column:auto !important; overflow:visible !important}
+  body.exam-only .g.only > span{white-space:nowrap !important; transform:none !important; position:relative !important; overflow:visible !important}
+  body.exam-only .g.only .tag, body.exam-only .g.only .nm{display:none !important}
+  body.exam-only::before, body.exam-only::after, body.exam-only #page::before, body.exam-only #page::after{display:none !important}
+  `;
+  /* يعمل داخل صفحة الدرس (يرى cards و __BAKED__) */
+  const INJECT = `(function(){
+    if (window.__exam) return; const ex = window.__exam = {};
+    const C = () => (typeof cards !== 'undefined' ? cards : []);
+    ex.count = () => C().length;
+    ex.tag = () => C().forEach((c, g) => { if (c) c.dataset.g = g; });
+    ex.setMarks = arr => { document.querySelectorAll('.g.mk').forEach(c => c.classList.remove('mk')); arr.forEach(g => { const c = C()[g]; if (c) c.classList.add('mk'); }); };
+    ex.mark = (g, on) => { const c = C()[g]; if (c) c.classList.toggle('mk', !!on); };
+    ex.clearSel = () => document.querySelectorAll('.g.sel').forEach(c => c.classList.remove('sel'));
+    ex.scrollTo = y => { const i = document.getElementById('index'); if (i) i.scrollTop = y || 0; };
+    ex.scrollY = () => { const i = document.getElementById('index'); return i ? i.scrollTop : 0; };
+    ex.text = g => { const c = C()[g]; if (!c) return ''; const B = window.__BAKED__; return (c.textContent || '').trim(); };
+    let onlyG = -1;
+    function fitOnly() {
+      if (onlyG < 0) return; const c = C()[onlyG]; if (!c) return;
+      const W = c.clientWidth * 0.94, H = c.clientHeight * 0.9; const sp = c.querySelector(':scope > span') || c;
+      const B = window.__BAKED__ && window.__BAKED__[onlyG];
+      if (B && c.querySelector('img.bk.n')) {
+        const h = Math.min(H * 0.62, W * B.h / B.w);
+        c.querySelectorAll('img.bk.n').forEach(im => { im.style.setProperty('height', h + 'px', 'important'); im.style.setProperty('width', 'auto', 'important'); im.style.setProperty('max-width', 'none', 'important'); im.style.setProperty('display', 'block', 'important'); });
+        return;
+      }
+      // نص: الحجم يأتي من المتغير --fit على المربع (ومعه إزاحة --dy)، فنكبّرهما معًا ثم نصغّر حتى تتسع الكلمة
+      const cs = getComputedStyle(c), fit0 = parseFloat(cs.getPropertyValue('--fit')) || parseFloat(getComputedStyle(sp).fontSize) || 40, dy0 = parseFloat(cs.getPropertyValue('--dy')) || 0;
+      let f = Math.min(H * 0.6, 460);
+      const setF = v => { c.style.setProperty('--fit', v + 'px'); c.style.setProperty('--dy', (dy0 * v / fit0) + 'px'); sp.style.setProperty('font-size', v + 'px', 'important'); };
+      setF(f);
+      const m = sp.querySelector('.lt') || sp.firstElementChild || sp;   // the word itself (inline), not the full-width box
+      for (let i = 0; i < 70; i++) { const r = m.getBoundingClientRect(); if (r.width <= W && r.height <= H) break; f *= 0.93; setF(f); }
+    }
+    ex.showOnly = g => { ex.hideOnly(); const c = C()[g]; if (!c) return false; onlyG = g; c.dataset.keepStyle = c.getAttribute('style') || ''; const sp = c.querySelector(':scope > span'); if (sp) sp.dataset.keepStyle = sp.getAttribute('style') || '';
+      c.querySelectorAll('img.bk').forEach(im => im.dataset.keepStyle = im.getAttribute('style') || '');
+      c.classList.add('only'); document.body.classList.add('exam-only'); requestAnimationFrame(fitOnly); setTimeout(fitOnly, 120); return true; };
+    ex.hideOnly = () => { if (onlyG < 0) return; const c = C()[onlyG]; onlyG = -1; document.body.classList.remove('exam-only'); if (!c) return; c.classList.remove('only');
+      const rs = el => { if (el && el.dataset.keepStyle !== undefined) { el.setAttribute('style', el.dataset.keepStyle); delete el.dataset.keepStyle; if (!el.getAttribute('style')) el.removeAttribute('style'); } };
+      rs(c); rs(c.querySelector(':scope > span')); c.querySelectorAll('img.bk').forEach(rs); dispatchEvent(new Event('resize')); };
+    addEventListener('resize', () => setTimeout(fitOnly, 60));
+    ex.tag();
+  })();`;
+
+  function attach(iframe, opts) {
+    opts = opts || {};
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        let w, d;
+        try { w = iframe.contentWindow; d = iframe.contentDocument; } catch (e) { return reject(e); }
+        if (!d || !d.body) return reject(new Error("تعذّر فتح الدرس"));
+        const st = d.createElement("style"); st.textContent = CSS; d.head.appendChild(st);
+        const sc = d.createElement("script"); sc.textContent = INJECT; d.body.appendChild(sc);
+        try { w.sessionStorage.setItem("tahajji-sound", "off"); } catch (e) {}
+        const ex = w.__exam;
+        if (!ex) return reject(new Error("تعذّر تجهيز الدرس"));
+        // نمنع تصرّف الدرس الأصلي (الصوت والتحديد والاختصارات) ونأخذ النقر والضغطتين بأنفسنا
+        let pend = null;
+        const TAP = 320;
+        d.addEventListener("click", e => {
+          const c = e.target.closest && e.target.closest(".g");
+          e.stopPropagation(); e.preventDefault();
+          if (!c || !opts.exam || c.dataset.g === undefined) return;
+          const g = +c.dataset.g;
+          if (pend && pend.g === g) { clearTimeout(pend.t); pend = null; opts.onDouble && opts.onDouble(g); return; }
+          if (pend) { clearTimeout(pend.t); const p = pend; pend = null; opts.onSingle && opts.onSingle(p.g); }
+          pend = { g, t: setTimeout(() => { pend = null; opts.onSingle && opts.onSingle(g); }, TAP) };
+        }, true);
+        ["dblclick", "pointerdown", "mousedown", "touchstart", "touchend", "keydown", "keyup"].forEach(t =>
+          d.addEventListener(t, e => { if (t === "touchend" && e.cancelable && e.target.closest && e.target.closest(".g")) { /* لا تكبير بالضغطتين */ }
+            if (t === "keydown" || t === "keyup" || t === "dblclick") { e.stopPropagation(); if (t === "dblclick") e.preventDefault(); return; }
+            if (e.target.closest && e.target.closest(".g")) e.stopPropagation(); }, true));
+        // آيباد: منع تكبير الصفحة بالضغطتين
+        let lastEnd = 0;
+        d.addEventListener("touchend", e => { const now = Date.now(); if (now - lastEnd < 350 && e.cancelable) { e.preventDefault(); const c = e.target.closest && e.target.closest(".g"); if (c) c.click(); } lastEnd = now; }, { capture: true, passive: false });
+        try { w.__exam.clearSel(); } catch (e) {}
+        resolve(ex);
+      };
+      const ready = () => {
+        // ننتظر حتى تُبنى المربعات (وصورها في الدروس 15–17)
+        let n = 0; const tick = () => {
+          let ok = false; try { ok = iframe.contentDocument.querySelectorAll(".g").length > 0; } catch (e) {}
+          if (ok || ++n > 100) setTimeout(done, 150); else setTimeout(tick, 60);
+        }; tick();
+      };
+      iframe.addEventListener("load", ready, { once: true });
+    });
+  }
+  window.ExamFrame = { attach };
+})();

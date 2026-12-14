@@ -1,0 +1,196 @@
+-- منصة اختبار حلقة التهجي — قاعدة البيانات والصلاحيات (Supabase / PostgreSQL)
+-- الصق هذا الملف كله في Supabase ← SQL Editor ← New query، ثم اضغط Run.
+-- يمكن تشغيله أكثر من مرة دون أن يحذف بيانات موجودة.
+-- في آخر الملف سطر واحد فيه بريد المدير: غيّره إلى بريدك قبل التشغيل.
+
+create extension if not exists pgcrypto;
+
+-- ───────────── الممتحنون ─────────────
+create table if not exists public.examiners (
+  user_id      uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null default '',
+  is_admin     boolean not null default false,
+  created_at   timestamptz not null default now()
+);
+
+create or replace function public.is_examiner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.examiners where user_id = auth.uid())
+$$;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.examiners where user_id = auth.uid() and is_admin)
+$$;
+
+-- ───────────── الروايات والطلاب والإعدادات ─────────────
+create table if not exists public.riwayat (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.students (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  notes      text not null default '',
+  active     boolean not null default true,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid()
+);
+
+-- الدرجة الكاملة لكل قسم يضبطها المدير؛ لا قيمة افتراضية ولا حدّ نجاح
+create table if not exists public.settings (
+  id            int primary key default 1 check (id = 1),
+  written_max   numeric check (written_max > 0),
+  oral_max      numeric check (oral_max > 0),
+  cert_template jsonb not null default '{}'::jsonb,
+  updated_at    timestamptz not null default now()
+);
+insert into public.settings (id) values (1) on conflict (id) do nothing;
+
+-- ───────────── جلسات الاختبار ─────────────
+create table if not exists public.sessions (
+  id             uuid primary key default gen_random_uuid(),
+  student_id     uuid not null references public.students(id) on delete restrict,
+  riwaya_id      uuid not null references public.riwayat(id) on delete restrict,
+  examiner_id    uuid not null default auth.uid() references auth.users(id),
+  status         text not null default 'open' check (status in ('open', 'graded')),
+  current_lesson text,
+  -- رمز شاشة الطالب: 48 حرفًا عشوائيًا، لا يُخمَّن
+  display_token  text not null unique default encode(gen_random_bytes(24), 'hex'),
+  -- ما يراه الطالب فقط: الدرس ورقم المربع وهل الكلمة معروضة
+  display        jsonb not null default '{"shown": false}'::jsonb,
+  written        numeric,
+  oral           numeric,
+  written_max    numeric,
+  oral_max       numeric,
+  graded_at      timestamptz,
+  graded_by      uuid references auth.users(id),
+  started_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  constraint written_ok check (written is null or (written >= 0 and written <= written_max)),
+  constraint oral_ok    check (oral    is null or (oral    >= 0 and oral    <= oral_max))
+);
+create index if not exists sessions_student on public.sessions (student_id, riwaya_id, started_at desc);
+
+-- المربعات المعلَّمة: صف لكل مربع (الدرس + رقم المربع)
+create table if not exists public.marks (
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  lesson     text not null,
+  g          int  not null,
+  created_at timestamptz not null default now(),
+  primary key (session_id, lesson, g)
+);
+
+-- سجلّ كل حفظ أو تعديل للدرجات
+create table if not exists public.grade_log (
+  id         bigint generated always as identity primary key,
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  written    numeric, oral numeric, written_max numeric, oral_max numeric,
+  by_user    uuid default auth.uid(),
+  at         timestamptz not null default now()
+);
+
+-- الشهادات الصادرة
+create table if not exists public.certificates (
+  id         uuid primary key default gen_random_uuid(),
+  number     bigint generated always as identity,
+  session_id uuid not null references public.sessions(id) on delete restrict,
+  data       jsonb not null,
+  issued_by  uuid default auth.uid(),
+  issued_at  timestamptz not null default now()
+);
+
+-- ───────────── قواعد الحفظ ─────────────
+create or replace function public.touch_updated() returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end $$;
+drop trigger if exists sessions_touch on public.sessions;
+create trigger sessions_touch before update on public.sessions for each row execute function public.touch_updated();
+
+-- تعديل الدرجات بعد حفظها: للمدير أو للممتحن صاحب الجلسة فقط
+create or replace function public.guard_grades() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (new.written is distinct from old.written or new.oral is distinct from old.oral)
+     and old.status = 'graded'
+     and not (public.is_admin() or old.examiner_id = auth.uid()) then
+    raise exception 'ليس لديك صلاحية تعديل هذه النتيجة';
+  end if;
+  return new;
+end $$;
+drop trigger if exists sessions_guard on public.sessions;
+create trigger sessions_guard before update on public.sessions for each row execute function public.guard_grades();
+
+-- ───────────── الصلاحيات (RLS) ─────────────
+alter table public.examiners    enable row level security;
+alter table public.riwayat      enable row level security;
+alter table public.students     enable row level security;
+alter table public.settings     enable row level security;
+alter table public.sessions     enable row level security;
+alter table public.marks        enable row level security;
+alter table public.grade_log    enable row level security;
+alter table public.certificates enable row level security;
+
+do $$ declare t text; begin
+  foreach t in array array['examiners','riwayat','students','settings','sessions','marks','grade_log','certificates'] loop
+    execute format('drop policy if exists ex_read on public.%I', t);
+    execute format('create policy ex_read on public.%I for select to authenticated using (public.is_examiner())', t);
+  end loop;
+end $$;
+
+-- المدير فقط: الممتحنون، الروايات، الطلاب، الإعدادات
+do $$ declare t text; begin
+  foreach t in array array['examiners','riwayat','students','settings'] loop
+    execute format('drop policy if exists admin_write on public.%I', t);
+    execute format('create policy admin_write on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
+  end loop;
+end $$;
+
+-- كل ممتحن: الجلسات والعلامات والدرجات والشهادات
+drop policy if exists ex_ins on public.sessions;
+create policy ex_ins on public.sessions for insert to authenticated with check (public.is_examiner() and examiner_id = auth.uid());
+drop policy if exists ex_upd on public.sessions;
+create policy ex_upd on public.sessions for update to authenticated using (public.is_examiner()) with check (public.is_examiner());
+
+drop policy if exists ex_marks on public.marks;
+create policy ex_marks on public.marks for all to authenticated using (public.is_examiner()) with check (public.is_examiner());
+
+drop policy if exists ex_log on public.grade_log;
+create policy ex_log on public.grade_log for insert to authenticated with check (public.is_examiner());
+
+drop policy if exists ex_cert on public.certificates;
+create policy ex_cert on public.certificates for insert to authenticated with check (public.is_examiner());
+
+-- ───────────── شاشة الطالب ─────────────
+-- الطالب لا يقرأ أي جدول؛ يأخذ بالرمز ما يُعرض عليه فقط (الدرس ورقم المربع)، بلا اسم ولا درجات
+create or replace function public.display_for(token text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select display from public.sessions where length(token) >= 40 and display_token = token
+$$;
+revoke all on function public.display_for(text) from public;
+grant execute on function public.display_for(text) to anon, authenticated;
+
+-- إضافة ممتحن بالبريد (للمدير): ينشئ المدير الحساب أولًا في Authentication ← Users
+create or replace function public.admin_add_examiner(p_email text, p_name text, p_admin boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  if not public.is_admin() then raise exception 'للمدير فقط'; end if;
+  select id into uid from auth.users where lower(email) = lower(trim(p_email));
+  if uid is null then raise exception 'لا يوجد حساب بهذا البريد في Authentication ← Users'; end if;
+  insert into public.examiners (user_id, display_name, is_admin) values (uid, coalesce(p_name, ''), coalesce(p_admin, false))
+  on conflict (user_id) do update set display_name = excluded.display_name, is_admin = excluded.is_admin;
+end $$;
+revoke all on function public.admin_add_examiner(text, text, boolean) from public;
+grant execute on function public.admin_add_examiner(text, text, boolean) to authenticated;
+
+create or replace function public.my_email() returns text
+language sql stable security definer set search_path = public as $$ select email from auth.users where id = auth.uid() $$;
+grant execute on function public.my_email() to authenticated;
+
+-- ───────────── المدير الأول ─────────────
+-- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users
+insert into public.examiners (user_id, display_name, is_admin)
+select id, 'المدير', true from auth.users where lower(email) = lower('ADMIN_EMAIL_HERE')
+on conflict (user_id) do update set is_admin = true;
