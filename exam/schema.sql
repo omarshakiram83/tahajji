@@ -155,6 +155,8 @@ end $$;
 -- كل ممتحن: الجلسات والعلامات والدرجات والشهادات
 drop policy if exists ex_ins on public.sessions;
 create policy ex_ins on public.sessions for insert to authenticated with check (public.is_examiner() and examiner_id = auth.uid());
+drop policy if exists ex_del_sess on public.sessions;   -- حذف اختبار: المدير أو الممتحن الذي أجراه
+create policy ex_del_sess on public.sessions for delete to authenticated using (public.is_admin() or examiner_id = auth.uid());
 drop policy if exists ex_upd on public.sessions;
 create policy ex_upd on public.sessions for update to authenticated using (public.is_examiner()) with check (public.is_examiner());
 

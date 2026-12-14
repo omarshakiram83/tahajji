@@ -477,7 +477,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=376ebc03"></script>
+<script src="api.js?v=0bcd0d4a"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=6bff0244"></script>
 <script src="../lessons.js?v=9e08f266"></script>
@@ -613,7 +613,7 @@ async function onPick() {
     d.innerHTML = '<div class="grow"><b>' + esc(fmtTime(x.started_at)) + '</b> <span class="tag ' + (done ? "graded" : "open") + '">' + (done ? "مكتمل" : "مفتوح") + '</span><div class="muted">' +
       (x.current_lesson ? "آخر صفحة: " + esc(pageLabel(x.current_lesson)) : "لم يبدأ بعد") + (done ? " • المجموع: " + esc((+x.written) + (+x.oral)) : "") + "</div></div>";
     const b = document.createElement("button"); b.className = "btn" + (done ? "" : " solid"); b.textContent = done ? "فتح" : "استئناف هذا الاختبار";
-    b.onclick = () => openSession(x.id); d.appendChild(b); $("sessList").appendChild(d);
+    b.onclick = () => openSession(x.id); d.appendChild(b); addDelete(d, x, onPick); $("sessList").appendChild(d);
   });
 }
 $("bNew").onclick = async () => {
@@ -623,6 +623,19 @@ $("bNew").onclick = async () => {
   try { const x = await api.createSession(s, r, me.id); openSession(x.id); } catch (e) { $("sErr").textContent = e.message; }
 };
 
+/* حذف اختبار سابق (للمدير أو الممتحن الذي أجراه) */
+function addDelete(row, x, after) {
+  if (!(me.isAdmin || x.examiner_id === me.id)) return;
+  const b = document.createElement("button"); b.className = "btn red"; b.textContent = "حذف"; b.title = "حذف هذا الاختبار";
+  b.onclick = async () => {
+    const what = stName(x.student_id) + " — رواية " + rwName(x.riwaya_id) + " — " + fmtTime(x.started_at) + (x.status === "graded" ? " (مكتمل، المجموع " + ((+x.written) + (+x.oral)) + ")" : " (مفتوح)");
+    if (!confirm("حذف هذا الاختبار نهائيًا مع علاماته ودرجاته؟\n" + what + "\n\nلا يمكن التراجع عن الحذف.")) return;
+    b.disabled = true;
+    try { await api.deleteSession(x.id); await after(); }
+    catch (e) { alert("لم يُحذف: " + e.message); b.disabled = false; }
+  };
+  row.appendChild(b);
+}
 async function openSession(id) {
   S = await api.getSession(id);
   const ms = await api.listMarks(id);
@@ -897,6 +910,7 @@ async function renderRecords() {
       if (me.isAdmin || x.examiner_id === me.id) add("تعديل الدرجات", "", () => openGrades(x));
       add("معاينة الشهادة", "solid", () => openCert(x));
     }
+    addDelete(d, x, renderRecords);
     box.appendChild(d);
   }
 }

@@ -62,6 +62,13 @@
         return ok(await sb.from("sessions").insert({ student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId }).select().single());
       },
       async getSession(id) { return ok(await sb.from("sessions").select("*").eq("id", id).single()); },
+      async deleteSession(id) {   // تُحذف معه علاماته وسجل درجاته؛ لا يُحذف إن صدرت له شهادة
+        const c = ok(await sb.from("certificates").select("number").eq("session_id", id));
+        if (c.length) throw new Error("صدرت لهذا الاختبار شهادة رقم " + c.map(x => x.number).join("، ") + "، فلا يُحذف.");
+        const r = await sb.from("sessions").delete().eq("id", id).select("id");
+        if (r.error) throw new Error(r.error.message);
+        if (!r.data || !r.data.length) throw new Error("الحذف يحتاج تحديث قاعدة البيانات: شغّل ملف «اصلاح_حذف_الاختبار.sql» في Supabase ← SQL Editor. (أو ليست لك صلاحية حذف هذا الاختبار)");
+      },
       async updateSession(id, patch) { ok(await sb.from("sessions").update(patch).eq("id", id)); },
       async listMarks(sessionId) { return ok(await sb.from("marks").select("lesson,g").eq("session_id", sessionId)); },
       async setMark(sessionId, lesson, g, on) {
@@ -155,6 +162,9 @@
       async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
       async createSession(studentId, riwayaId, examinerId) { const { d } = need(); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId, status: "open", current_lesson: null, lesson_scores: {}, display_open: true, display_limit: 1, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); save(d); return s; },
       async getSession(id) { await wait(); return need().d.sessions.find(s => s.id === id); },
+      async deleteSession(id) { await wait(); const { d } = need(); const c = d.certs.filter(x => x.session_id === id);
+        if (c.length) throw new Error("صدرت لهذا الاختبار شهادة رقم " + c.map(x => x.number).join("، ") + "، فلا يُحذف.");
+        d.sessions = d.sessions.filter(s => s.id !== id); d.marks = d.marks.filter(m => m.session_id !== id); save(d); },
       async updateSession(id, p) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d } = need(); Object.assign(d.sessions.find(s => s.id === id), p, { updated_at: new Date().toISOString() }); save(d); },
       async listMarks(sid) { await wait(); return need().d.marks.filter(m => m.session_id === sid); },
       async setMark(sid, lesson, g, on) { await wait(); if (window.__mockOffline) throw new Error("Failed to fetch"); const { d } = need(); d.marks = d.marks.filter(m => !(m.session_id === sid && m.lesson === lesson && m.g === g)); if (on) d.marks.push({ session_id: sid, lesson, g }); save(d); },
