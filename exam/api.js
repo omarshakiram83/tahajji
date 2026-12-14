@@ -76,11 +76,14 @@
       async issueCertificate(sessionId, data) { return ok(await sb.from("certificates").insert({ session_id: sessionId, data }).select().single()); },
       async setDisplay(token, sessionId, display) {
         await this.updateSession(sessionId, { display });
-        try { const c = chan(token); await c.ready; c.ch.send({ type: "broadcast", event: "d", payload: display }); } catch (e) {}
+        // تنبيه فقط بلا بيانات: الشاشة تسأل الخادم، والخادم يتحقق من فتح الرابط وعدد الأجهزة
+        try { const c = chan(token); await c.ready; c.ch.send({ type: "broadcast", event: "d", payload: {} }); } catch (e) {}
       },
       /* شاشة الطالب: لا تحتاج تسجيل دخول، وترى بالرمز ما يُعرض فقط */
-      async displayFor(token) { return ok(await sb.rpc("display_for", { token })); },
-      watchDisplay(token, cb) { const c = chan(token); c.ch.on("broadcast", { event: "d" }, m => cb(m.payload)); }
+      async displayFor(token, viewer) { return ok(await sb.rpc("display_for", { p_token: token, p_viewer: viewer })); },
+      watchDisplay(token, cb) { const c = chan(token); c.ch.on("broadcast", { event: "d" }, () => cb()); },
+      async viewers(sessionId) { const since = new Date(Date.now() - 10000).toISOString(); return ok(await sb.from("display_viewers").select("viewer,last_seen").eq("session_id", sessionId).gte("last_seen", since)).length; },
+      async kickViewers(sessionId) { ok(await sb.from("display_viewers").delete().eq("session_id", sessionId)); },
     };
   }
 
@@ -133,7 +136,7 @@
       async listExaminers() { return need().d.users.map(u => ({ user_id: u.id, display_name: u.name, is_admin: u.admin })); },
       async addExaminer(email, name, isAdmin) { const { d } = need(); d.users.push({ id: uid(), email, pw: "test", name, admin: !!isAdmin }); save(d); },
       async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
-      async createSession(studentId, riwayaId, examinerId) { const { d } = need(); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId, status: "open", current_lesson: null, lesson_scores: {}, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); save(d); return s; },
+      async createSession(studentId, riwayaId, examinerId) { const { d } = need(); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId, status: "open", current_lesson: null, lesson_scores: {}, display_open: true, display_limit: 1, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); save(d); return s; },
       async getSession(id) { await wait(); return need().d.sessions.find(s => s.id === id); },
       async updateSession(id, p) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d } = need(); Object.assign(d.sessions.find(s => s.id === id), p, { updated_at: new Date().toISOString() }); save(d); },
       async listMarks(sid) { await wait(); return need().d.marks.filter(m => m.session_id === sid); },
@@ -147,8 +150,18 @@
       async listCertificates(sid) { return need().d.certs.filter(c => c.session_id === sid); },
       async issueCertificate(sid, data) { const { d } = need(); d.certNo++; const c = { id: uid(), number: d.certNo, session_id: sid, data, issued_at: new Date().toISOString() }; d.certs.unshift(c); save(d); return c; },
       async setDisplay(token, sid, display) { await this.updateSession(sid, { display }); if (bc) bc.postMessage({ token, display }); },
-      async displayFor(token) { await wait(); const s = load().sessions.find(x => x.display_token === token && token.length >= 40); return s ? s.display : null; },
-      watchDisplay(token, cb) { if (bc) bc.onmessage = e => { if (e.data && e.data.token === token) cb(e.data.display); }; }
+      async displayFor(token, viewer) {
+        await wait(); const d = load(); const s = d.sessions.find(x => x.display_token === token && token.length >= 40); if (!s || !viewer) return null;
+        d.viewers = (d.viewers || []).filter(v => Date.now() - v.at < 10000);
+        if (s.display_open === false) { d.viewers = d.viewers.filter(v => v.sid !== s.id); save(d); return { closed: true }; }
+        const mine = d.viewers.find(v => v.sid === s.id && v.viewer === viewer);
+        if (mine) mine.at = Date.now();
+        else { if (d.viewers.filter(v => v.sid === s.id).length >= (s.display_limit || 1)) { save(d); return { full: true }; } d.viewers.push({ sid: s.id, viewer, at: Date.now() }); }
+        save(d); return s.display;
+      },
+      watchDisplay(token, cb) { if (bc) bc.onmessage = e => { if (e.data && e.data.token === token) cb(); }; },
+      async viewers(sid) { return (load().viewers || []).filter(v => v.sid === sid && Date.now() - v.at < 10000).length; },
+      async kickViewers(sid) { const d = load(); d.viewers = (d.viewers || []).filter(v => v.sid !== sid); save(d); },
     };
   }
 

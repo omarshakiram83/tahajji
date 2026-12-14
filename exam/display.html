@@ -26,16 +26,20 @@ body{font-family:system-ui,sans-serif}
 <span id="conn" title="الاتصال"></span>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=1f85bcfe"></script>
+<script src="api.js?v=571bb15b"></script>
 <script src="frame.js?v=1f611f23"></script>
 <script>
 "use strict";
 /* هذه الشاشة ترى بالرمز ما يُعرض فقط: الدرس ورقم المربع. لا اسم ولا درجات ولا بقية الأسئلة. */
 const token = new URLSearchParams(location.search).get("t") || "";
+// رقم ثابت لهذا الجهاز (يعدّ به الخادم الأجهزة المفتوحة على الرابط)
+const viewer = (() => { let v = null; try { v = localStorage.getItem("exam-viewer"); } catch (e) {}
+  if (!v) { v = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join(""); try { localStorage.setItem("exam-viewer", v); } catch (e) {} } return v; })();
 const $ = id => document.getElementById(id);
 let api = null, curFile = null, ctl = null, frame = null, loading = null;
 
-function bad(msg) { $("bad").textContent = msg; $("bad").style.display = "flex"; $("wait").style.display = "none"; }
+function bad(msg) { $("bad").textContent = msg; $("bad").style.display = "flex"; $("wait").style.display = "none"; if (frame) frame.classList.remove("on"); stateKey = ""; }
+function good() { $("bad").style.display = "none"; }
 $("full").onclick = () => { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el); };
 
 async function ensurePage(file) {
@@ -55,7 +59,7 @@ let stateKey = "";
 /* الطالب يرى الدرس الذي فتحه الممتحن كاملًا، والمربعات المعلَّمة، والكلمة كبيرة عند الضغطتين */
 async function apply(d) {
   if (!d) return;
-  const key = JSON.stringify([d.lesson || null, d.marks || [], d.shown ? d.g : -1, d.focus, d.many || [], d.full]);
+  const key = JSON.stringify([d.lesson || null, d.marks || [], d.shown ? d.g : -1, d.focus, d.many || [], d.fit]);
   if (key === stateKey) return;
   stateKey = key;
   if (!(d.lesson && /^lesson[\w-]+\.html$/.test(d.lesson))) {
@@ -63,7 +67,7 @@ async function apply(d) {
   }
   const c = await ensurePage(d.lesson);
   if (stateKey !== key) return;          // وصلت حالة أحدث أثناء التحميل
-  c.fullView(d.full !== false);          // الدرس كله على الشاشة بلا تمرير
+  c.fullView(d.fit !== false);          // الدرس كله على الشاشة بلا تمرير
   c.setMarks(Array.isArray(d.marks) ? d.marks.filter(Number.isInteger) : []);
   const many = Array.isArray(d.many) ? d.many.filter(Number.isInteger) : [];
   if (many.length) c.showMany(many);
@@ -72,20 +76,27 @@ async function apply(d) {
   frame.classList.add("on"); $("wait").style.display = "none";
 }
 
+let polling = false;
 async function poll() {
-  try { const d = await api.displayFor(token); $("conn").classList.add("ok");
-    if (d === null) return bad(window.ExamApi.mock ? "هذا رابط من النسخة التجريبية، وهي تعمل في المتصفح نفسه وعلى الجهاز نفسه فقط. على المنصة الحقيقية يُفتح الرابط من أي جهاز." : "هذا الرابط غير صالح. اطلب من الممتحن الرابط الصحيح.");
-    await apply(d); }
-  catch (e) { $("conn").classList.remove("ok"); }
+  if (polling) return; polling = true;
+  let d;
+  try { d = await api.displayFor(token, viewer); $("conn").classList.add("ok"); }
+  catch (e) { $("conn").classList.remove("ok"); polling = false; return; }
+  polling = false;
+  if (d && d.closed) return bad("شاشة الطالب مغلقة الآن. انتظر حتى يفتحها الممتحن.");
+  if (d && d.full) return bad("هذه الشاشة مفتوحة على جهاز آخر، ولا يُسمح بفتحها هنا.");
+  if (d === null) return bad(window.ExamApi.mock ? "هذا رابط من النسخة التجريبية، وهي تعمل في المتصفح نفسه وعلى الجهاز نفسه فقط. على المنصة الحقيقية يُفتح الرابط من أي جهاز." : "هذا الرابط غير صالح. اطلب من الممتحن الرابط الصحيح.");
+  good();
+  apply(d).catch(() => { stateKey = ""; });   // تحميل الدرس لا يوقف السؤال الدوري
 }
 
 (async function () {
   if (token.length < 40) return bad("الرابط غير مكتمل. اطلب من الممتحن الرابط الصحيح.");
   try { api = window.ExamApi.create(); } catch (e) { return bad(e.message); }
   if (!api) return bad("المنصة غير مربوطة بقاعدة البيانات بعد.");
-  try { api.watchDisplay(token, d => apply(d)); } catch (e) {}
-  await poll();
+  try { api.watchDisplay(token, () => poll()); } catch (e) {}
   setInterval(poll, 1000);
+  poll();
 })();
 </script>
 </body>

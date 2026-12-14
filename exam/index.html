@@ -247,6 +247,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <div class="ex-top">
     <div class="who"><b id="xName"></b><span id="xMeta"></span></div>
     <span id="save2" class="pill ok"><span class="dot"></span><span class="txt">محفوظ</span></span>
+    <span id="scrPill" class="pill busy"><span class="dot"></span><span class="txt">شاشة الطالب</span></span>
     <div class="sp"></div>
     <button class="btn" id="bShow">عرض الكلمة</button>
     <button class="btn" id="bMulti" aria-pressed="false">عرض عدة كلمات</button>
@@ -283,6 +284,15 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <h2>شاشة الطالب</h2>
   <p class="muted">افتح هذا الرابط على جهاز الطالب. يرى الكلمة المعروضة فقط، بلا اسم ولا درجات ولا بقية الأسئلة. الرابط خاص بهذه الجلسة ولا يُخمَّن.</p>
   <div class="link-box" id="scrLink"></div>
+  <div class="item" style="margin:10px 0">
+    <div class="grow"><b id="scrState"></b><div class="muted" id="scrCount"></div></div>
+    <button class="btn" id="bScrToggle"></button>
+  </div>
+  <div class="row" style="align-items:center">
+    <div><label class="f" for="scrLimit">عدد الأجهزة التي تفتح الرابط في وقت واحد</label>
+      <select id="scrLimit"><option value="1">جهاز واحد فقط</option><option value="2">جهازان</option><option value="3">3 أجهزة</option><option value="4">4 أجهزة</option><option value="5">5 أجهزة</option></select></div>
+    <button class="btn red" id="bScrNew">رابط جديد (يُخرج كل الأجهزة)</button>
+  </div>
   <div class="row"><button class="btn solid" id="bCopy">نسخ الرابط</button><button class="btn" id="bPop">فتح في نافذة مستقلة (للمشاركة على زوم)</button><button class="btn ghost" id="bScrClose">إغلاق</button></div>
   <div class="muted" id="scrMsg"></div>
 </div></div>
@@ -317,7 +327,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=1f85bcfe"></script>
+<script src="api.js?v=571bb15b"></script>
 <script src="frame.js?v=1f611f23"></script>
 <script src="cert.js?v=34b1b269"></script>
 <script src="../lessons.js?v=9e08f266"></script>
@@ -469,7 +479,7 @@ async function openSession(id) {
   $("xMeta").textContent = "رواية " + rwName(S.riwaya_id) + " • " + fmtDate(S.started_at) + (S.status === "graded" ? " • مكتمل" : "");
   VIEWS.forEach(x => $(x).classList.add("hidden"));
   $("vExam").classList.remove("hidden"); $("hdr").classList.add("hidden");
-  renderLessonBar(); refreshSave();
+  renderLessonBar(); refreshSave(); viewersNow = 0; renderScreen(); pollViewers();
   await loadPage(S.current_lesson && PAGES.some(p => p.file === S.current_lesson) ? S.current_lesson : PAGES[0].file);
 }
 $("bLeave").onclick = async () => {
@@ -495,7 +505,7 @@ function renderLessonBar() {
 
 async function loadPage(file) {
   if (shown) await closeWord();
-  curPage = file; lastTap = -1; picks = []; updMultiUi(); renderLessonBar();
+  curPage = file; lastTap = -1; picks = picksBy[file] = picksBy[file] || []; updMultiUi(); renderLessonBar();
   $("stageLoading").classList.remove("hidden");
   const old = $("stage").querySelector("iframe"); if (old) old.remove();
   const f = document.createElement("iframe"); f.title = "الدرس";
@@ -503,7 +513,7 @@ async function loadPage(file) {
   const p = ExamFrame.attach(f, { exam: true, onSingle: tapMark, onDouble: showWord });
   f.src = "../" + file;
   ctl = await p;
-  ctl.setMarks(Array.from(marks[file] || []));
+  ctl.setMarks(Array.from(marks[file] || [])); ctl.setPicks(picks);
   $("stageLoading").classList.add("hidden");
   focusG = -1; pushDisplay(); renderLessonGrade();
   if (S && S.current_lesson !== file) { S.current_lesson = file; const sid = S.id; persist("lesson", () => api.updateSession(sid, { current_lesson: file })); }
@@ -556,11 +566,11 @@ async function closeWord() {
   pushDisplay();
 }
 /* شاشة الطالب ترى الدرس المفتوح كاملًا، والمربعات المعلَّمة، والكلمة الكبيرة عند الضغطتين */
-let focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [];
+let focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [], picksBy = {};   // الكلمات المختارة للعرض، لكل درس على حدة
 function pushDisplay(off) {
   if (!S) return;
   const d = off ? { lesson: null, shown: false, at: Date.now() }
-              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], full: true, at: Date.now() };
+              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, at: Date.now() };
   const tk = S.display_token, sid = S.id;
   clearTimeout(dispTimer);
   dispTimer = setTimeout(() => persist("display", () => api.setDisplay(tk, sid, d)), off ? 0 : 120);
@@ -577,14 +587,43 @@ function updMultiUi() {
   $("bClearMulti").classList.toggle("hidden", !multiOn);
   $("hint").textContent = multiOn ? "ضغطتان: إضافة الكلمة إلى العرض أو إزالتها (الإطار الأزرق المتقطع) • ضغطة واحدة: تعليم المربع" : "ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب";
 }
-$("bMulti").onclick = async () => { if (shown) await closeWord(); multiOn = !multiOn; if (!multiOn) { picks = []; if (ctl) ctl.setPicks([]); } updMultiUi(); pushDisplay(); };
-$("bClearMulti").onclick = () => { picks = []; if (ctl) ctl.setPicks([]); updMultiUi(); pushDisplay(); };
+$("bMulti").onclick = async () => { if (shown) await closeWord(); multiOn = !multiOn; if (!multiOn) { picksBy = {}; picks = picksBy[curPage] = []; if (ctl) ctl.setPicks([]); } updMultiUi(); pushDisplay(); };
+$("bClearMulti").onclick = () => { picks.length = 0; if (ctl) ctl.setPicks([]); updMultiUi(); pushDisplay(); };
 $("bShow").onclick = () => { if (multiOn) { if (lastTap >= 0) togglePick(lastTap); else alert("اضغط على المربع ضغطة واحدة، ثم اضغط «عرض الكلمة» لإضافته إلى العرض."); return; } if (lastTap < 0) { alert("اضغط على المربع أولًا ضغطة واحدة، ثم اضغط «عرض الكلمة»."); return; } showWord(lastTap); };
 addEventListener("keydown", e => { if (e.key === "Escape" && shown) closeWord(); });
 
 /* شاشة الطالب */
 const screenUrl = () => new URL("display.html", location.href).href.split("?")[0] + "?t=" + S.display_token + (window.ExamApi.mock ? "&mock=1" : "");
-$("bStudentScreen").onclick = () => { $("scrLink").textContent = screenUrl(); $("scrMsg").textContent = ""; $("mScreen").classList.remove("hidden"); };
+$("bStudentScreen").onclick = () => { $("scrLink").textContent = screenUrl(); $("scrMsg").textContent = ""; $("scrLimit").value = String(S.display_limit || 1); renderScreen(); $("mScreen").classList.remove("hidden"); };
+/* التحكم في رابط الطالب: فتح/إغلاق، وعدد الأجهزة، ورابط جديد */
+let viewersNow = 0, scrTimer = null;
+function renderScreen() {
+  const open = S && S.display_open !== false;
+  $("scrState").textContent = open ? "الرابط مفتوح للطالب" : "الرابط مغلق — لا يستطيع أحد فتح الشاشة";
+  $("scrState").style.color = open ? "var(--green-d)" : "var(--red)";
+  $("bScrToggle").textContent = open ? "إغلاق الرابط" : "فتح الرابط";
+  $("bScrToggle").className = "btn " + (open ? "red" : "solid");
+  const lim = (S && S.display_limit) || 1;
+  $("scrCount").textContent = "متصل الآن: " + viewersNow + " من " + lim;
+  const pill = $("scrPill"); pill.className = "pill " + (!open ? "err" : viewersNow ? "ok" : "busy");
+  pill.querySelector(".txt").textContent = !open ? "شاشة الطالب مغلقة" : viewersNow ? "شاشة الطالب متصلة (" + viewersNow + ")" : "شاشة الطالب غير متصلة";
+}
+async function pollViewers() { if (!S) return; try { viewersNow = await api.viewers(S.id); } catch (e) {} renderScreen(); }
+setInterval(() => { if (S && !$("vExam").classList.contains("hidden")) pollViewers(); }, 4000);
+$("bScrToggle").onclick = async () => {
+  const open = !(S.display_open !== false); S.display_open = open; renderScreen();
+  const sid = S.id; await persist("scr", () => api.updateSession(sid, { display_open: open }));
+  if (!open) { try { await api.kickViewers(sid); } catch (e) {} }
+  pushDisplay(); pollViewers();
+};
+$("scrLimit").onchange = async () => { const n = +$("scrLimit").value; S.display_limit = n; renderScreen(); const sid = S.id; await persist("scrl", () => api.updateSession(sid, { display_limit: n })); };
+$("bScrNew").onclick = async () => {
+  if (!confirm("سيتوقف الرابط القديم وتخرج كل الأجهزة المتصلة به. هل تريد رابطًا جديدًا؟")) return;
+  const tk = Array.from(crypto.getRandomValues(new Uint8Array(24))).map(b => b.toString(16).padStart(2, "0")).join("");
+  const sid = S.id;
+  try { await api.updateSession(sid, { display_token: tk }); await api.kickViewers(sid); S.display_token = tk; $("scrLink").textContent = screenUrl(); $("scrMsg").textContent = "صار للطالب رابط جديد. أرسله إلى الجهاز المسموح له."; pushDisplay(); pollViewers(); }
+  catch (e) { $("scrMsg").textContent = "لم يُنشأ رابط جديد: " + e.message; }
+};
 $("bScrClose").onclick = () => $("mScreen").classList.add("hidden");
 $("bCopy").onclick = async () => { try { await navigator.clipboard.writeText(screenUrl()); $("scrMsg").textContent = "نُسخ الرابط."; } catch (e) { $("scrMsg").textContent = "انسخ الرابط يدويًا."; } };
 $("bPop").onclick = () => { window.open(screenUrl(), "tahajji-student", "width=1100,height=720"); };

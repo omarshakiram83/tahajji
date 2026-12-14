@@ -172,13 +172,52 @@ drop policy if exists ex_cert on public.certificates;
 create policy ex_cert on public.certificates for insert to authenticated with check (public.is_examiner());
 
 -- ───────────── شاشة الطالب ─────────────
--- الطالب لا يقرأ أي جدول؛ يأخذ بالرمز ما يُعرض عليه فقط (الدرس ورقم المربع)، بلا اسم ولا درجات
-create or replace function public.display_for(token text) returns jsonb
-language sql stable security definer set search_path = public as $$
-  select display from public.sessions where length(token) >= 40 and display_token = token
-$$;
-revoke all on function public.display_for(text) from public;
-grant execute on function public.display_for(text) to anon, authenticated;
+-- الممتحن يفتح الرابط أو يغلقه، ويحدد كم جهازًا يفتحه في وقت واحد
+alter table public.sessions add column if not exists display_open  boolean not null default true;
+alter table public.sessions add column if not exists display_limit int     not null default 1;
+do $$ begin
+  alter table public.sessions add constraint display_limit_ok check (display_limit between 1 and 20);
+exception when duplicate_object then null; end $$;
+
+create table if not exists public.display_viewers (
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  viewer     text not null,
+  last_seen  timestamptz not null default now(),
+  primary key (session_id, viewer)
+);
+alter table public.display_viewers enable row level security;
+drop policy if exists ex_read on public.display_viewers;
+create policy ex_read on public.display_viewers for select to authenticated using (public.is_examiner());
+drop policy if exists ex_del on public.display_viewers;
+create policy ex_del on public.display_viewers for delete to authenticated using (public.is_examiner());
+
+-- الطالب لا يقرأ أي جدول؛ يأخذ بالرمز ما يُعرض عليه فقط (الدرس والمربعات)، بلا اسم ولا درجات،
+-- وبشرط أن يكون الرابط مفتوحًا وأن يكون في العدد المسموح به من الأجهزة
+drop function if exists public.display_for(text);
+create or replace function public.display_for(p_token text, p_viewer text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare s record; n int;
+begin
+  if length(coalesce(p_token, '')) < 40 or length(coalesce(p_viewer, '')) not between 16 and 64 then return null; end if;
+  select id, display, display_open, display_limit into s from public.sessions where display_token = p_token;
+  if not found then return null; end if;
+  if not s.display_open then
+    delete from public.display_viewers where session_id = s.id;
+    return jsonb_build_object('closed', true);
+  end if;
+  perform pg_advisory_xact_lock(hashtext(s.id::text));
+  delete from public.display_viewers where session_id = s.id and last_seen < now() - interval '10 seconds';
+  if exists (select 1 from public.display_viewers where session_id = s.id and viewer = p_viewer) then
+    update public.display_viewers set last_seen = now() where session_id = s.id and viewer = p_viewer;
+  else
+    select count(*) into n from public.display_viewers where session_id = s.id;
+    if n >= s.display_limit then return jsonb_build_object('full', true); end if;
+    insert into public.display_viewers (session_id, viewer) values (s.id, p_viewer) on conflict do nothing;
+  end if;
+  return s.display;
+end $$;
+revoke all on function public.display_for(text, text) from public;
+grant execute on function public.display_for(text, text) to anon, authenticated;
 
 -- إضافة ممتحن بالبريد (للمدير): ينشئ المدير الحساب أولًا في Authentication ← Users
 create or replace function public.admin_add_examiner(p_email text, p_name text, p_admin boolean)
