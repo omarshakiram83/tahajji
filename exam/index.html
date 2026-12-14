@@ -111,8 +111,8 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <section id="vLogin" class="panel hidden" style="max-width:460px;margin:40px auto">
     <h2>دخول الممتحن</h2>
     <form id="fLogin">
-      <label class="f" for="lEmail">البريد الإلكتروني</label>
-      <input type="email" id="lEmail" autocomplete="username" required dir="ltr">
+      <label class="f" for="lEmail">اسم الدخول</label>
+      <input type="text" id="lEmail" autocomplete="username" autocapitalize="off" spellcheck="false" required>
       <label class="f" for="lPw">كلمة المرور</label>
       <input type="password" id="lPw" autocomplete="current-password" required dir="ltr">
       <div style="margin-top:16px"><button class="btn solid big" style="width:100%">دخول</button></div>
@@ -202,7 +202,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
       <h2>الممتحنون</h2>
       <p class="muted">أنشئ الحساب أولًا في Supabase ← Authentication ← Users، ثم أضفه هنا ببريده.</p>
       <form class="row" id="fEx">
-        <div><label class="f" for="aExEmail">البريد</label><input type="email" id="aExEmail" dir="ltr" required></div>
+        <div><label class="f" for="aExEmail">اسم الدخول أو البريد</label><input type="text" id="aExEmail" required></div>
         <div><label class="f" for="aExName">الاسم</label><input type="text" id="aExName" required></div>
         <div style="flex:0 0 auto;min-width:0"><label class="f"><input type="checkbox" id="aExAdmin"> مدير</label></div>
         <button class="btn solid">إضافة</button>
@@ -367,12 +367,18 @@ async function loadBasics() {
 }
 const stName = id => (students.find(s => s.id === id) || {}).name || "؟";
 const rwName = id => (riwayat.find(r => r.id === id) || {}).name || "؟";
+/* اسم الدخول: إن كان بريدًا يُستعمل كما هو، وإلا يُحوَّل الاسم إلى بريد داخلي ثابت لا يُرسَل إليه شيء */
+function loginEmail(v) {
+  v = String(v || "").normalize("NFC").replace(/\u0640/g, "").replace(/\s+/g, " ").trim();
+  if (v.includes("@")) return v.toLowerCase();
+  return "u" + Array.from(new TextEncoder().encode(v)).map(b => b.toString(16).padStart(2, "0")).join("") + "@example.com";
+}
 const pageLabel = f => (PAGES.find(p => p.file === f) || {}).label || "";
 
 $("fLogin").addEventListener("submit", async e => {
   e.preventDefault(); $("lErr").textContent = "";
-  try { me = await api.signIn($("lEmail").value.trim(), $("lPw").value); await afterLogin(); }
-  catch (err) { $("lErr").textContent = /invalid/i.test(err.message) ? "البريد أو كلمة المرور غير صحيحة" : err.message; }
+  try { me = await api.signIn(loginEmail($("lEmail").value), $("lPw").value); await afterLogin(); }
+  catch (err) { $("lErr").textContent = /invalid/i.test(err.message) ? "اسم الدخول أو كلمة المرور غير صحيحة" : err.message; }
 });
 $("bOut").onclick = async () => { await api.signOut(); me = null; location.reload(); };
 $("bHome").onclick = () => { show("vStart"); onPick(); };
@@ -626,7 +632,7 @@ adminDo("fStudent", async () => { const names = $("aStudent").value.split(/\n+/)
 adminDo("fRiwaya", async () => { await api.addRiwaya($("aRiwaya").value.trim()); $("aRiwaya").value = ""; });
 adminDo("fMax", async () => { const w = num($("aWmax").value), o = num($("aOmax").value); if (!(w > 0 && o > 0)) throw new Error("اكتب درجتين أكبر من صفر"); await api.saveSettings({ written_max: w, oral_max: o }); settings = await api.getSettings(); });
 adminDo("fCert", async () => { const t = Object.assign({}, (settings && settings.cert_template) || {}, { institute: $("cInst").value.trim(), supervision: $("cSup").value.trim(), dept: $("cDept").value.trim(), course: $("cCourse").value.trim(), managerName: $("cMgr").value.trim(), directorName: $("cDir").value.trim() }); await api.saveSettings({ cert_template: t }); $("cMsg").textContent = "حُفظ ✓"; });
-adminDo("fEx", async () => { await api.addExaminer($("aExEmail").value.trim(), $("aExName").value.trim(), $("aExAdmin").checked); $("aExEmail").value = ""; $("aExName").value = ""; });
+adminDo("fEx", async () => { await api.addExaminer(loginEmail($("aExEmail").value), $("aExName").value.trim(), $("aExAdmin").checked); $("aExEmail").value = ""; $("aExName").value = ""; });
 
 boot();
 </script>
