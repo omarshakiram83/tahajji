@@ -72,7 +72,20 @@ input:focus,select:focus{outline:3px solid #bfe3c9;border-color:var(--green)}
 .lessons button .sc{font-size:12px;background:var(--green);color:#fff;border-radius:999px;padding:0 7px}
 .grade-in input[readonly]{background:#f2f8f3;color:var(--green-d)}
 .breakdown{font-size:14px;color:var(--muted);margin-top:6px;line-height:1.7}
-.hint{font-size:13px;color:var(--muted);padding:4px 12px;background:#fbfaf6}
+.hint{font-size:13px;color:var(--muted);margin-inline-start:auto}
+/* شريط الاختبار مضغوط ليبقى أكبر مساحة للدرس */
+.ex-top{padding:4px 10px;gap:6px}
+.ex-top .btn{min-height:38px;padding:4px 11px;font-size:14px;border-radius:10px}
+.who{min-width:120px}.who b{font-size:16px}.who span{font-size:12px}
+.ex-top .pill{font-size:12px;padding:3px 9px}
+.lessons{padding:5px 10px}.lessons button{min-height:34px;padding:3px 10px;font-size:13px}
+.lgrade{padding:3px 10px;gap:8px}
+.lgrade input#lgIn{min-height:40px;font-size:21px;width:90px}
+.lgrade .btn{min-height:38px;padding:4px 11px;font-size:14px}
+.zoom-only{display:none !important}
+/* تكبير الدرس: يختفي كل شيء إلا سطر الدرجة المضغوط */
+#vExam.zoomed .ex-top, #vExam.zoomed .lessons, #vExam.zoomed .hint{display:none !important}
+#vExam.zoomed .zoom-only{display:inline-flex !important}
 /* نوافذ */
 .modal{position:fixed;inset:0;background:rgba(20,20,20,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal .box{background:#fff;border-radius:20px;padding:24px;width:min(560px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
@@ -340,10 +353,12 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <button class="btn ghost" id="bLeave">خروج من الاختبار</button>
   </div>
   <div class="lessons" id="lessonBar"></div>
-  <div class="lgrade" id="lgBar"><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span>
+  <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span>
     <span id="lgSet" class="hidden" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">الدرجة الكاملة لهذا الدرس: <input type="text" id="lgSetIn" inputmode="decimal" style="width:90px;font-size:20px;min-height:44px" aria-label="الدرجة الكاملة للدرس">
-      <button class="btn solid" id="bLgOne" type="button">حفظ لهذا الدرس</button><button class="btn" id="bLgAll" type="button">نفسها لكل الدروس</button></span></div>
-  <div class="hint" id="hint">ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب</div>
+      <button class="btn solid" id="bLgOne" type="button">حفظ لهذا الدرس</button><button class="btn" id="bLgAll" type="button">نفسها لكل الدروس</button></span>
+    <span class="hint" id="hint">ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب</span>
+    <button class="btn zoom-only" id="bClearZ" type="button" style="border-color:var(--red);color:var(--red)">مسح العرض</button>
+    <button class="btn solid" id="bZoom" type="button">⤢ تكبير الدرس</button></div>
   <div class="stage" id="stage">
     <div class="loading" id="stageLoading">جارٍ تحميل الدرس…</div>
     <div class="word-bar hidden" id="wordBar"><button class="btn red solid big" id="bCloseWord">إغلاق العرض ✕</button></div>
@@ -441,7 +456,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=221e8bba"></script>
+<script src="api.js?v=23d3ad24"></script>
 <script src="frame.js?v=1c22160d"></script>
 <script src="cert.js?v=05806af1"></script>
 <script src="../lessons.js?v=9e08f266"></script>
@@ -602,7 +617,7 @@ $("bLeave").onclick = async () => {
   if (failed.length && !confirm("بعض التغييرات لم تُحفظ بعد بسبب الاتصال. الخروج الآن قد يضيّعها. هل تريد الخروج؟")) return;
   if (shown) await closeWord();
   pushDisplay(true);
-  S = null; $("hdr").classList.remove("hidden"); show("vStart"); onPick(); refreshSave();
+  setZoom(false); S = null; $("hdr").classList.remove("hidden"); show("vStart"); onPick(); refreshSave();
 };
 
 function renderLessonBar() {
@@ -659,6 +674,17 @@ async function setLessonMax(all) {
   catch (e) { $("lgMsg").className = "bad"; $("lgMsg").textContent = "لم تُحفظ: " + e.message; }
 }
 $("bLgOne").onclick = () => setLessonMax(false);
+/* تكبير الدرس: يخفي الأشرطة ويملأ الشاشة؛ يبقى سطر الدرجة مع السابق/التالي */
+function setZoom(on) {
+  $("vExam").classList.toggle("zoomed", on);
+  $("bZoom").textContent = on ? "⤡ تصغير" : "⤢ تكبير الدرس";
+  const el = document.documentElement, fs = document.fullscreenElement || document.webkitFullscreenElement;
+  try { if (on && !fs) (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el); else if (!on && fs) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
+}
+$("bZoom").onclick = () => setZoom(!$("vExam").classList.contains("zoomed"));
+const stepLesson = k => { const i = PAGES.findIndex(p => p.file === curPage), j = i + k; if (j >= 0 && j < PAGES.length) loadPage(PAGES[j].file); };
+$("bPrevL").onclick = () => stepLesson(-1); $("bNextL").onclick = () => stepLesson(1);
+$("bClearZ").onclick = () => $("bClearMulti").click();
 $("bLgAll").onclick = () => setLessonMax(true);
 $("lgSetIn").addEventListener("keydown", e => { if (e.key === "Enter") setLessonMax(false); });
 function saveLessonGrade() {
@@ -751,7 +777,9 @@ function renderScreen() {
   const pill = $("scrPill"); pill.className = "pill " + (!open ? "err" : viewersNow ? "ok" : "busy");
   pill.querySelector(".txt").textContent = !open ? "شاشة الطالب مغلقة" : viewersNow ? "شاشة الطالب متصلة (" + viewersNow + ")" : "شاشة الطالب غير متصلة";
 }
-async function pollViewers() { if (!S) return; try { viewersNow = await api.viewers(S.id); } catch (e) {} renderScreen(); }
+let oldDb = false;
+async function pollViewers() { if (!S) return; try { viewersNow = await api.viewers(S.id); oldDb = false; } catch (e) { if (/display_viewers|does not exist|schema cache/i.test(e.message)) oldDb = true; } renderScreen();
+  if (oldDb) $("scrMsg").textContent = "قاعدة البيانات لم تُحدَّث بعد: شغّل ملف «قاعدة_البيانات.sql» الأخير في Supabase ← SQL Editor، حتى يعمل غلق الرابط وعدد الأجهزة."; }
 setInterval(() => { if (S && !$("vExam").classList.contains("hidden")) pollViewers(); }, 4000);
 $("bScrToggle").onclick = async () => {
   const open = !(S.display_open !== false); S.display_open = open; renderScreen();

@@ -84,7 +84,15 @@
         try { const c = chan(token); await c.ready; c.ch.send({ type: "broadcast", event: "d", payload: {} }); } catch (e) {}
       },
       /* شاشة الطالب: لا تحتاج تسجيل دخول، وترى بالرمز ما يُعرض فقط */
-      async displayFor(token, viewer) { return ok(await sb.rpc("display_for", { p_token: token, p_viewer: viewer })); },
+      async displayFor(token, viewer) {
+        let r = await sb.rpc("display_for", { p_token: token, p_viewer: viewer });
+        // قاعدة البيانات لم تُحدَّث بعد بملف SQL الجديد: نستعمل الدالة القديمة حتى يُشغَّل
+        if (r.error && /PGRST202|Could not find the function|does not exist/i.test((r.error.code || "") + " " + r.error.message)) {
+          r = await sb.rpc("display_for", { p_token: token });
+          if (!r.error) { window.__examOldDb = true; return r.data; }
+        }
+        return ok(r);
+      },
       watchDisplay(token, cb) { const c = chan(token); c.ch.on("broadcast", { event: "d" }, () => cb()); },
       async viewers(sessionId) { const since = new Date(Date.now() - 10000).toISOString(); return ok(await sb.from("display_viewers").select("viewer,last_seen").eq("session_id", sessionId).gte("last_seen", since)).length; },
       async kickViewers(sessionId) { ok(await sb.from("display_viewers").delete().eq("session_id", sessionId)); },

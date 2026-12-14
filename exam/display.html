@@ -26,7 +26,7 @@ body{font-family:system-ui,sans-serif}
 <span id="conn" title="الاتصال"></span>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=221e8bba"></script>
+<script src="api.js?v=23d3ad24"></script>
 <script src="frame.js?v=1c22160d"></script>
 <script>
 "use strict";
@@ -83,12 +83,15 @@ async function apply(d) {
   frame.classList.add("on"); $("wait").style.display = "none";
 }
 
-let polling = false;
+let polling = false, fails = 0;
 async function poll() {
   if (polling) return; polling = true;
   let d;
   try { d = await api.displayFor(token, viewer); $("conn").classList.add("ok"); }
-  catch (e) { $("conn").classList.remove("ok"); polling = false; return; }
+  catch (e) { $("conn").classList.remove("ok"); polling = false; fails++;
+    if (fails >= 5) bad("تعذّر الاتصال بالخادم. تأكد من الإنترنت ثم حدّث الصفحة." + (e && e.message ? "\n(" + e.message + ")" : ""));
+    return; }
+  fails = 0;
   polling = false;
   if (d && d.closed) return bad("شاشة الطالب مغلقة الآن. انتظر حتى يفتحها الممتحن.");
   if (d && d.full) return bad("هذه الشاشة مفتوحة على جهاز آخر، ولا يُسمح بفتحها هنا.");
