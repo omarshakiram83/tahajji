@@ -100,6 +100,15 @@
               sessions: [], marks: [], log: [], certs: [], certNo: 0 };
         localStorage.setItem(KEY, JSON.stringify(d));
       }
+      // نسخة تجريبية قديمة في المتصفح: نكمل ما ينقصها حتى يبدأ الاختبار
+      let changed = false;
+      if (!d.students || !d.students.some(x => x.name === "طالب تجريبي")) { d.students = d.students || []; d.students.unshift({ id: "st-demo", name: "طالب تجريبي", cohort: "تجريبي", active: true, created_at: new Date(0).toISOString() }); changed = true; }
+      if (!d.riwayat || !d.riwayat.length) { d.riwayat = [{ id: "rw-1", name: "حفص عن عاصم" }, { id: "rw-2", name: "ورش عن نافع" }, { id: "rw-3", name: "قالون عن نافع" }]; changed = true; }
+      d.settings = d.settings || { id: 1, cert_template: {} };
+      if (d.settings.written_max == null) { d.settings.written_max = 40; changed = true; }
+      if (d.settings.oral_max == null) { d.settings.oral_max = 60; changed = true; }
+      if (!d.settings.lesson_max || !Object.keys(d.settings.lesson_max).length) { d.settings.lesson_max = {}; for (let n = 1; n <= 17; n++) d.settings.lesson_max[n] = n === 17 ? 10 : 5; changed = true; }
+      if (changed) localStorage.setItem(KEY, JSON.stringify(d));
       return d;
     }
     const save = d => localStorage.setItem(KEY, JSON.stringify(d));
