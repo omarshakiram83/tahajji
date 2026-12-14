@@ -242,3 +242,6 @@ grant execute on function public.my_email() to authenticated;
 insert into public.examiners (user_id, display_name, is_admin)
 select id, 'المدير', true from auth.users where lower(email) = lower('ADMIN_EMAIL_HERE')
 on conflict (user_id) do update set is_admin = true;
+
+-- تحديث ذاكرة الخادم ليعرف الدوال والجداول الجديدة فورًا
+notify pgrst, 'reload schema';
