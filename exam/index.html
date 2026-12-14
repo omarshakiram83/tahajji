@@ -362,6 +362,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 <!-- شاشة الاختبار -->
 <section id="vExam" class="hidden">
   <div class="ex-top">
+    <button class="btn" id="bLeave" title="الاختبار يبقى محفوظًا وتكمله من «متابعة»">🏠 القائمة الرئيسية</button>
     <div class="who"><b id="xName"></b><span id="xMeta"></span></div>
     <span id="save2" class="pill ok"><span class="dot"></span><span class="txt">محفوظ</span></span>
     <span id="scrPill" class="pill busy"><span class="dot"></span><span class="txt">شاشة الطالب</span></span>
@@ -371,10 +372,9 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <button class="btn red" id="bClearMulti">مسح العرض</button>
     <button class="btn" id="bStudentScreen">شاشة الطالب</button>
     <button class="btn red solid" id="bFinish">إنهاء الاختبار وإدخال الدرجات</button>
-    <button class="btn ghost" id="bLeave">خروج من الاختبار</button>
   </div>
   <div class="lessons" id="lessonBar"></div>
-  <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span>
+  <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bLeaveZ" type="button">🏠 القائمة الرئيسية</button><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span>
     <span id="lgSet" class="hidden" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">الدرجة الكاملة لهذا الدرس: <input type="text" id="lgSetIn" inputmode="decimal" style="width:90px;font-size:20px;min-height:44px" aria-label="الدرجة الكاملة للدرس">
       <button class="btn solid" id="bLgOne" type="button">حفظ لهذا الدرس</button><button class="btn" id="bLgAll" type="button">نفسها لكل الدروس</button></span>
     <span class="hint" id="hint">ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب</span>
@@ -634,6 +634,7 @@ async function openSession(id) {
   renderLessonBar(); refreshSave(); viewersNow = 0; renderScreen(); pollViewers();
   await loadPage(S.current_lesson && PAGES.some(p => p.file === S.current_lesson) ? S.current_lesson : PAGES[0].file);
 }
+$("bLeaveZ") && ($("bLeaveZ").onclick = () => $("bLeave").click());
 $("bLeave").onclick = async () => {
   if (failed.length && !confirm("بعض التغييرات لم تُحفظ بعد بسبب الاتصال. الخروج الآن قد يضيّعها. هل تريد الخروج؟")) return;
   if (shown) await closeWord();
