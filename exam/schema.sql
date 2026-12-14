@@ -39,6 +39,7 @@ create table if not exists public.students (
   created_by uuid default auth.uid()
 );
 alter table public.students add column if not exists cohort text not null default '';
+alter table public.students add column if not exists written numeric;   -- درجة الكتابي تُدخل قبل الاختبار
 
 -- الدرجة الكاملة لكل قسم يضبطها المدير؛ لا قيمة افتراضية ولا حدّ نجاح
 create table if not exists public.settings (
@@ -49,6 +50,8 @@ create table if not exists public.settings (
   updated_at    timestamptz not null default now()
 );
 insert into public.settings (id) values (1) on conflict (id) do nothing;
+-- درجة كل درس (رقم الدرس → من كم)؛ والشفاهي النهائي = مجموع درجات الدروس محوَّلًا إلى oral_max
+alter table public.settings add column if not exists lesson_max jsonb not null default '{}'::jsonb;
 
 -- ───────────── جلسات الاختبار ─────────────
 create table if not exists public.sessions (
@@ -73,6 +76,7 @@ create table if not exists public.sessions (
   constraint written_ok check (written is null or (written >= 0 and written <= written_max)),
   constraint oral_ok    check (oral    is null or (oral    >= 0 and oral    <= oral_max))
 );
+alter table public.sessions add column if not exists lesson_scores jsonb not null default '{}'::jsonb;
 create index if not exists sessions_student on public.sessions (student_id, riwaya_id, started_at desc);
 
 -- المربعات المعلَّمة: صف لكل مربع (الدرس + رقم المربع)
@@ -153,6 +157,10 @@ drop policy if exists ex_ins on public.sessions;
 create policy ex_ins on public.sessions for insert to authenticated with check (public.is_examiner() and examiner_id = auth.uid());
 drop policy if exists ex_upd on public.sessions;
 create policy ex_upd on public.sessions for update to authenticated using (public.is_examiner()) with check (public.is_examiner());
+
+-- الممتحن يُدخل درجة الكتابي للطالب قبل الاختبار
+drop policy if exists ex_students_upd on public.students;
+create policy ex_students_upd on public.students for update to authenticated using (public.is_examiner()) with check (public.is_examiner());
 
 drop policy if exists ex_marks on public.marks;
 create policy ex_marks on public.marks for all to authenticated using (public.is_examiner()) with check (public.is_examiner());

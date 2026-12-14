@@ -27,6 +27,7 @@
     ex.tag = () => C().forEach((c, g) => { if (c) c.dataset.g = g; });
     ex.setMarks = arr => { document.querySelectorAll('.g.mk').forEach(c => c.classList.remove('mk')); arr.forEach(g => { const c = C()[g]; if (c) c.classList.add('mk'); }); };
     ex.mark = (g, on) => { const c = C()[g]; if (c) c.classList.toggle('mk', !!on); };
+    ex.reveal = g => { const c = C()[g]; if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     ex.clearSel = () => document.querySelectorAll('.g.sel').forEach(c => c.classList.remove('sel'));
     ex.scrollTo = y => { const i = document.getElementById('index'); if (i) i.scrollTop = y || 0; };
     ex.scrollY = () => { const i = document.getElementById('index'); return i ? i.scrollTop : 0; };

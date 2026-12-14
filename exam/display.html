@@ -33,7 +33,7 @@ body{font-family:system-ui,sans-serif}
 /* هذه الشاشة ترى بالرمز ما يُعرض فقط: الدرس ورقم المربع. لا اسم ولا درجات ولا بقية الأسئلة. */
 const token = new URLSearchParams(location.search).get("t") || "";
 const $ = id => document.getElementById(id);
-let api = null, curFile = null, ctl = null, frame = null, lastAt = 0, loading = null;
+let api = null, curFile = null, ctl = null, frame = null, loading = null;
 
 function bad(msg) { $("bad").textContent = msg; $("bad").style.display = "flex"; $("wait").style.display = "none"; }
 $("full").onclick = () => { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el); };
@@ -52,20 +52,21 @@ async function ensurePage(file) {
 }
 
 let stateKey = "";
+/* الطالب يرى الدرس الذي فتحه الممتحن كاملًا، والمربعات المعلَّمة، والكلمة كبيرة عند الضغطتين */
 async function apply(d) {
   if (!d) return;
-  const key = d.shown ? d.lesson + "#" + d.g : "off";
-  if (key === stateKey) return;          // لا شيء جديد
+  const key = JSON.stringify([d.lesson || null, d.marks || [], d.shown ? d.g : -1, d.focus]);
+  if (key === stateKey) return;
   stateKey = key;
-  if (d.at && d.at < lastAt) return;     // رسالة قديمة
-  lastAt = d.at || lastAt;
-  if (d.shown && d.lesson && /^lesson[\w-]+\.html$/.test(d.lesson) && Number.isInteger(d.g)) {
-    const c = await ensurePage(d.lesson);
-    if (!(lastAt === (d.at || lastAt))) return;
-    c.showOnly(d.g); frame.classList.add("on"); $("wait").style.display = "none";
-  } else {
-    if (ctl) ctl.hideOnly(); if (frame) frame.classList.remove("on"); $("wait").style.display = "flex";
+  if (!(d.lesson && /^lesson[\w-]+\.html$/.test(d.lesson))) {
+    if (ctl) ctl.hideOnly(); if (frame) frame.classList.remove("on"); $("wait").style.display = "flex"; return;
   }
+  const c = await ensurePage(d.lesson);
+  if (stateKey !== key) return;          // وصلت حالة أحدث أثناء التحميل
+  c.setMarks(Array.isArray(d.marks) ? d.marks.filter(Number.isInteger) : []);
+  if (d.shown && Number.isInteger(d.g)) c.showOnly(d.g);
+  else { c.hideOnly(); if (Number.isInteger(d.focus) && d.focus >= 0) c.reveal(d.focus); }
+  frame.classList.add("on"); $("wait").style.display = "none";
 }
 
 async function poll() {

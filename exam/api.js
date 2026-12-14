@@ -39,6 +39,7 @@
       async listStudents() { return ok(await sb.from("students").select("*").order("created_at")); },
       async addStudents(names, cohort) { return ok(await sb.from("students").insert(names.map(name => ({ name, cohort: cohort || "" }))).select()); },
       async updateStudent(id, patch) { ok(await sb.from("students").update(patch).eq("id", id)); },
+      async setWritten(id, written) { ok(await sb.from("students").update({ written }).eq("id", id)); },
       /* حذف الطالب؛ إن كان له اختبارات محفوظة لا يُحذف بل يُخفى من القوائم */
       async removeStudent(id) {
         const { error } = await sb.from("students").delete().eq("id", id);
@@ -52,7 +53,7 @@
       async listExaminers() { return ok(await sb.from("examiners").select("*").order("created_at")); },
       async addExaminer(email, name, isAdmin) { ok(await sb.rpc("admin_add_examiner", { p_email: email, p_name: name, p_admin: !!isAdmin })); },
       async listSessions(filter) {
-        let q = sb.from("sessions").select("id,student_id,riwaya_id,examiner_id,status,current_lesson,written,oral,written_max,oral_max,graded_at,started_at,updated_at").order("started_at", { ascending: false });
+        let q = sb.from("sessions").select("id,student_id,riwaya_id,examiner_id,status,current_lesson,lesson_scores,written,oral,written_max,oral_max,graded_at,started_at,updated_at").order("started_at", { ascending: false });
         if (filter && filter.studentId) q = q.eq("student_id", filter.studentId);
         if (filter && filter.riwayaId) q = q.eq("riwaya_id", filter.riwayaId);
         return ok(await q);
@@ -95,7 +96,7 @@
                       { id: "u-ex2", email: "ex2@test", pw: "test", name: "ممتحن ثانٍ", admin: false }],
               students: [{ id: "st-demo", name: "طالب تجريبي", cohort: "تجريبي", active: true, created_at: new Date().toISOString() }],
               riwayat: [{ id: "rw-1", name: "حفص عن عاصم" }, { id: "rw-2", name: "ورش عن نافع" }, { id: "rw-3", name: "قالون عن نافع" }],
-              settings: { id: 1, written_max: 50, oral_max: 50, cert_template: {} },
+              settings: { id: 1, written_max: 40, oral_max: 60, cert_template: {}, lesson_max: { 1: 5, 2: 5, 3: 5, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5, 9: 5, 10: 5, 11: 5, 12: 5, 13: 5, 14: 5, 15: 5, 16: 5, 17: 10 } },
               sessions: [], marks: [], log: [], certs: [], certNo: 0 };
         localStorage.setItem(KEY, JSON.stringify(d));
       }
@@ -114,6 +115,7 @@
       async listStudents() { await wait(); return need().d.students.slice(); },
       async addStudents(names, cohort) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); const out = names.map(name => ({ id: uid(), name, cohort: cohort || "", notes: "", active: true, created_at: new Date().toISOString() })); d.students.push(...out); save(d); return out; },
       async updateStudent(id, p) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); Object.assign(d.students.find(s => s.id === id), p); save(d); },
+      async setWritten(id, written) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d } = need(); d.students.find(s => s.id === id).written = written; save(d); },
       async removeStudent(id) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); if (d.sessions.some(x => x.student_id === id)) { d.students.find(s => s.id === id).active = false; save(d); return "hidden"; } d.students = d.students.filter(s => s.id !== id); save(d); return "deleted"; },
       async listRiwayat() { await wait(); return need().d.riwayat; },
       async addRiwaya(name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); if (d.riwayat.some(r => r.name === name)) throw new Error("الرواية موجودة"); const r = { id: uid(), name }; d.riwayat.push(r); save(d); return r; },
@@ -122,7 +124,7 @@
       async listExaminers() { return need().d.users.map(u => ({ user_id: u.id, display_name: u.name, is_admin: u.admin })); },
       async addExaminer(email, name, isAdmin) { const { d } = need(); d.users.push({ id: uid(), email, pw: "test", name, admin: !!isAdmin }); save(d); },
       async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
-      async createSession(studentId, riwayaId, examinerId) { const { d } = need(); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId, status: "open", current_lesson: null, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); save(d); return s; },
+      async createSession(studentId, riwayaId, examinerId) { const { d } = need(); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: examinerId, status: "open", current_lesson: null, lesson_scores: {}, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); save(d); return s; },
       async getSession(id) { await wait(); return need().d.sessions.find(s => s.id === id); },
       async updateSession(id, p) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d } = need(); Object.assign(d.sessions.find(s => s.id === id), p, { updated_at: new Date().toISOString() }); save(d); },
       async listMarks(sid) { await wait(); return need().d.marks.filter(m => m.session_id === sid); },

@@ -64,6 +64,13 @@ input:focus,select:focus{outline:3px solid #bfe3c9;border-color:var(--green)}
 .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .stage .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:18px;background:#fff}
 .word-bar{position:absolute;top:10px;left:10px;z-index:5;display:flex;gap:8px}
+.lgrade{display:flex;align-items:center;gap:10px;padding:6px 12px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap;font-weight:700}
+.lgrade input{width:110px;font-size:24px;text-align:center;font-weight:700;min-height:48px;padding:4px}
+.lgrade .mx{color:var(--muted)}
+.lgrade .ok{color:var(--green-d)} .lgrade .bad{color:var(--red)}
+.lessons button .sc{font-size:12px;background:var(--green);color:#fff;border-radius:999px;padding:0 7px}
+.grade-in input[readonly]{background:#f2f8f3;color:var(--green-d)}
+.breakdown{font-size:14px;color:var(--muted);margin-top:6px;line-height:1.7}
 .hint{font-size:13px;color:var(--muted);padding:4px 12px;background:#fbfaf6}
 /* نوافذ */
 .modal{position:fixed;inset:0;background:rgba(20,20,20,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -95,6 +102,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <div class="sp"></div>
   <span id="meName" class="muted"></span>
   <button class="btn ghost hidden" id="bHome">بدء اختبار</button>
+  <button class="btn ghost hidden" id="bWritten">درجات الكتابي</button>
   <button class="btn ghost hidden" id="bRecords">سجلّ الطلاب</button>
   <button class="btn ghost hidden" id="bAdmin">الإدارة</button>
   <button class="btn ghost hidden" id="bOut">خروج</button>
@@ -145,6 +153,15 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     </div>
   </section>
 
+  <!-- درجات الكتابي قبل الاختبار -->
+  <section id="vWritten" class="hidden">
+    <div class="panel">
+      <h2>درجات الكتابي</h2>
+      <p class="muted" id="wInfo">تُدخل قبل الاختبار، وتظهر تلقائيًا عند إنهاء الاختبار.</p>
+      <div class="list" id="wList"></div>
+    </div>
+  </section>
+
   <!-- السجل -->
   <section id="vRecords" class="hidden">
     <div class="panel">
@@ -177,10 +194,19 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
       <h2>الدرجة الكاملة لكل قسم</h2>
       <form class="row" id="fMax">
         <div><label class="f" for="aWmax">الكتابي من</label><input type="number" id="aWmax" min="1" step="any" inputmode="decimal" required></div>
-        <div><label class="f" for="aOmax">الشفاهي من</label><input type="number" id="aOmax" min="1" step="any" inputmode="decimal" required></div>
+        <div><label class="f" for="aOmax">الشفاهي (الدرجة النهائية) من</label><input type="number" id="aOmax" min="1" step="any" inputmode="decimal" required></div>
         <button class="btn solid">حفظ</button>
       </form>
       <div class="muted" id="aMaxMsg"></div>
+    </div>
+    <div class="panel">
+      <h2>درجة كل درس</h2>
+      <p class="muted">يكتب الممتحن في الاختبار درجة كل درس من هذا العدد، ثم تُجمع درجات الدروس وتُحوَّل إلى درجة الشفاهي النهائية.</p>
+      <form id="fLessons">
+        <div class="row"><div><label class="f" for="aAll">لجعل الدروس كلها متساوية: كل درس من</label><input type="text" id="aAll" inputmode="decimal"></div><button type="button" class="btn" id="bAll">تطبيق على الكل</button></div>
+        <div class="list" id="aLessons" style="margin-top:12px"></div>
+        <div style="margin-top:12px"><button class="btn solid">حفظ درجات الدروس</button> <span class="muted" id="aLMsg"></span></div>
+      </form>
     </div>
     <div class="panel">
       <h2>بيانات الشهادة الثابتة</h2>
@@ -227,6 +253,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <button class="btn ghost" id="bLeave">خروج من الاختبار</button>
   </div>
   <div class="lessons" id="lessonBar"></div>
+  <div class="lgrade" id="lgBar"><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span></div>
   <div class="hint">ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة على شاشة الطالب</div>
   <div class="stage" id="stage">
     <div class="loading" id="stageLoading">جارٍ تحميل الدرس…</div>
@@ -239,10 +266,11 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <h2>درجات الاختبار</h2>
   <div class="muted" id="gWho"></div>
   <div class="grade-in">
-    <div class="g"><label for="gW">الكتابي</label><input type="number" id="gW" inputmode="decimal" step="any" min="0"><div class="mx" id="gWmax"></div></div>
-    <div class="g"><label for="gO">الشفاهي</label><input type="number" id="gO" inputmode="decimal" step="any" min="0"><div class="mx" id="gOmax"></div></div>
+    <div class="g"><label for="gW">الكتابي</label><input type="text" id="gW" inputmode="decimal"><div class="mx" id="gWmax"></div></div>
+    <div class="g"><label for="gO">الشفاهي (من درجات الدروس)</label><input type="text" id="gO" readonly><div class="mx" id="gOmax"></div><div class="breakdown" id="gBreak"></div></div>
   </div>
   <div class="total" id="gTotal">المجموع: —</div>
+  <div class="total" id="gPct" style="background:#eef0f8;color:var(--blue)">النتيجة من 100: —</div>
   <div class="err-msg" id="gErr"></div>
   <div class="row" style="margin-top:8px"><button class="btn solid big" id="gSave">حفظ النتيجة</button><button class="btn big" id="gCancel">رجوع</button></div>
 </div></div>
@@ -331,12 +359,12 @@ addEventListener("online", () => { if (failed.length) scheduleRetry(); });
 addEventListener("beforeunload", e => { if (pending || failed.length) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ───── التنقل بين الشاشات ───── */
-const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vRecords", "vAdmin"];
+const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vRecords", "vAdmin"];
 function show(v) {
   VIEWS.forEach(x => $(x).classList.toggle("hidden", x !== v));
   $("vExam").classList.add("hidden");
   const inApp = me && me.isExaminer;
-  ["bHome", "bRecords", "bOut"].forEach(b => $(b).classList.toggle("hidden", !inApp && b !== "bOut"));
+  ["bHome", "bWritten", "bRecords", "bOut"].forEach(b => $(b).classList.toggle("hidden", !inApp && b !== "bOut"));
   $("bOut").classList.toggle("hidden", !me);
   $("bAdmin").classList.toggle("hidden", !(me && me.isAdmin));
 }
@@ -386,6 +414,23 @@ $("bDemo").onclick = async () => { try { me = await api.signIn("admin@test", "te
 $("bOut").onclick = async () => { await api.signOut(); me = null; location.reload(); };
 $("bHome").onclick = () => { show("vStart"); onPick(); };
 $("bRecords").onclick = () => { show("vRecords"); renderRecords(); };
+$("bWritten").onclick = () => { show("vWritten"); renderWritten(); };
+async function renderWritten() {
+  await loadBasics();
+  const wm = settings && settings.written_max != null ? +settings.written_max : null;
+  $("wInfo").textContent = wm == null ? "لم تُضبط الدرجة الكاملة للكتابي بعد. يضبطها المدير من «الإدارة»." : "الكتابي من " + wm + ". تُدخل قبل الاختبار، وتظهر تلقائيًا عند إنهاء الاختبار.";
+  const box = $("wList"); box.innerHTML = "";
+  allStudents.filter(s => s.active !== false).forEach(st => {
+    const d = document.createElement("div"); d.className = "item";
+    const n = document.createElement("div"); n.className = "grow"; n.textContent = st.name;
+    const i = document.createElement("input"); i.type = "text"; i.inputMode = "decimal"; i.style.cssText = "max-width:120px;text-align:center;font-weight:700;font-size:20px"; i.value = st.written != null ? st.written : ""; i.setAttribute("aria-label", "درجة الكتابي لـ" + st.name); i.disabled = wm == null;
+    const m = document.createElement("span"); m.className = "muted"; m.textContent = wm != null ? "من " + wm : "";
+    const save = () => { const v = i.value.trim() === "" ? null : num(i.value); if (v !== null && (isNaN(v) || v < 0 || v > wm)) { m.textContent = "بين 0 و" + wm; m.style.color = "var(--red)"; return; }
+      m.textContent = "من " + wm; m.style.color = ""; st.written = v; persist("w:" + st.id, () => api.setWritten(st.id, v)); };
+    i.addEventListener("change", save); i.addEventListener("keydown", e => { if (e.key === "Enter") { save(); const nx = d.nextElementSibling && d.nextElementSibling.querySelector("input"); if (nx) nx.focus(); } });
+    d.append(n, i, m); box.appendChild(d);
+  });
+}
 $("bAdmin").onclick = () => { show("vAdmin"); renderAdmin(); };
 
 /* ───── بدء أو استئناف ───── */
@@ -423,11 +468,11 @@ async function openSession(id) {
   $("vExam").classList.remove("hidden"); $("hdr").classList.add("hidden");
   renderLessonBar(); refreshSave();
   await loadPage(S.current_lesson && PAGES.some(p => p.file === S.current_lesson) ? S.current_lesson : PAGES[0].file);
-  if (S.display && S.display.shown) persist("display", () => api.setDisplay(S.display_token, S.id, { shown: false }));
 }
 $("bLeave").onclick = async () => {
   if (failed.length && !confirm("بعض التغييرات لم تُحفظ بعد بسبب الاتصال. الخروج الآن قد يضيّعها. هل تريد الخروج؟")) return;
   if (shown) await closeWord();
+  pushDisplay(true);
   S = null; $("hdr").classList.remove("hidden"); show("vStart"); onPick(); refreshSave();
 };
 
@@ -436,7 +481,8 @@ function renderLessonBar() {
   PAGES.forEach(p => {
     const b = document.createElement("button"); b.dataset.file = p.file;
     const n = marks[p.file] ? marks[p.file].size : 0;
-    b.innerHTML = esc(p.label) + (n ? '<span class="n">' + n + "</span>" : "");
+    const sc = S && S.lesson_scores ? S.lesson_scores[p.lesson.n] : undefined;
+    b.innerHTML = esc(p.label) + (n ? '<span class="n">' + n + "</span>" : "") + (sc != null ? '<span class="sc">' + esc(sc) + "</span>" : "");
     b.classList.toggle("on", p.file === curPage);
     b.onclick = () => loadPage(p.file);
     bar.appendChild(b);
@@ -456,8 +502,31 @@ async function loadPage(file) {
   ctl = await p;
   ctl.setMarks(Array.from(marks[file] || []));
   $("stageLoading").classList.add("hidden");
+  focusG = -1; pushDisplay(); renderLessonGrade();
   if (S && S.current_lesson !== file) { S.current_lesson = file; const sid = S.id; persist("lesson", () => api.updateSession(sid, { current_lesson: file })); }
 }
+
+/* درجة الدرس الحالي (للدرس كله، ولو كان له أكثر من صفحة) */
+const lessonMax = n => { const m = settings && settings.lesson_max ? settings.lesson_max[n] : null; return m == null || m === "" ? null : +m; };
+function curLessonN() { const p = PAGES.find(x => x.file === curPage); return p ? p.lesson.n : null; }
+function renderLessonGrade() {
+  const n = curLessonN(), mx = lessonMax(n), L = (PAGES.find(x => x.file === curPage) || {}).lesson || {};
+  $("lgLabel").textContent = "درجة " + (L.name || "الدرس") + ":";
+  const v = S.lesson_scores ? S.lesson_scores[n] : null;
+  $("lgIn").value = v != null ? v : ""; $("lgIn").disabled = mx == null;
+  $("lgMax").textContent = mx != null ? "من " + mx : "";
+  $("lgMsg").className = mx == null ? "bad" : ""; $("lgMsg").textContent = mx == null ? "لم تُحدَّد درجة هذا الدرس بعد (من الإدارة)" : "";
+}
+function saveLessonGrade() {
+  const n = curLessonN(), mx = lessonMax(n); if (!S || mx == null) return;
+  const raw = $("lgIn").value.trim(), v = raw === "" ? null : num(raw);
+  if (v !== null && (isNaN(v) || v < 0 || v > mx)) { $("lgMsg").className = "bad"; $("lgMsg").textContent = "الدرجة بين 0 و" + mx; return; }
+  const sc = Object.assign({}, S.lesson_scores || {}); if (v === null) delete sc[n]; else sc[n] = v;
+  S.lesson_scores = sc; $("lgMsg").className = "ok"; $("lgMsg").textContent = v === null ? "" : "✓"; renderLessonBar();
+  const sid = S.id; persist("ls", () => api.updateSession(sid, { lesson_scores: sc }));
+}
+$("lgIn").addEventListener("change", saveLessonGrade);
+$("lgIn").addEventListener("keydown", e => { if (e.key === "Enter") { saveLessonGrade(); $("lgIn").blur(); } });
 
 function tapMark(g) {
   if (!S) return;
@@ -466,7 +535,7 @@ function tapMark(g) {
   const on = !set.has(g);
   on ? set.add(g) : set.delete(g);
   ctl.mark(g, on);
-  renderLessonBar();
+  renderLessonBar(); focusG = g; pushDisplay();
   const sid = S.id, page = curPage;
   persist("m:" + page + ":" + g, () => api.setMark(sid, page, g, on));
 }
@@ -476,12 +545,21 @@ async function showWord(g) {
   if (!S || !ctl) return;
   lastTap = g; shown = true;
   ctl.showOnly(g); $("wordBar").classList.remove("hidden");
-  const d = { shown: true, lesson: curPage, g, at: Date.now() };
-  persist("display", () => api.setDisplay(S.display_token, S.id, d));
+  wordG = g; pushDisplay();
 }
 async function closeWord() {
   shown = false; if (ctl) ctl.hideOnly(); $("wordBar").classList.add("hidden");
-  if (S) { const tk = S.display_token, sid = S.id; persist("display", () => api.setDisplay(tk, sid, { shown: false, at: Date.now() })); }
+  pushDisplay();
+}
+/* شاشة الطالب ترى الدرس المفتوح كاملًا، والمربعات المعلَّمة، والكلمة الكبيرة عند الضغطتين */
+let focusG = -1, wordG = -1, dispTimer = null;
+function pushDisplay(off) {
+  if (!S) return;
+  const d = off ? { lesson: null, shown: false, at: Date.now() }
+              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, at: Date.now() };
+  const tk = S.display_token, sid = S.id;
+  clearTimeout(dispTimer);
+  dispTimer = setTimeout(() => persist("display", () => api.setDisplay(tk, sid, d)), off ? 0 : 120);
 }
 $("bCloseWord").onclick = closeWord;
 $("bShow").onclick = () => { if (lastTap < 0) { alert("اضغط على المربع أولًا ضغطة واحدة، ثم اضغط «عرض الكلمة»."); return; } showWord(lastTap); };
@@ -496,40 +574,54 @@ $("bPop").onclick = () => { window.open(screenUrl(), "tahajji-student", "width=1
 
 /* ───── الدرجات ───── */
 function gradeMax() { return { w: settings && settings.written_max != null ? +settings.written_max : null, o: settings && settings.oral_max != null ? +settings.oral_max : null }; }
+/* الشفاهي = مجموع درجات الدروس ÷ مجموع درجاتها الكاملة × الدرجة النهائية للشفاهي */
+function oralFrom(scores) {
+  const nums = (window.TAHAJJI_LESSONS || []).map(L => L.n).filter(n => lessonMax(n) != null);
+  let got = 0, full = 0; const missing = [];
+  nums.forEach(n => { full += lessonMax(n); const v = scores ? scores[n] : null; if (v == null) missing.push(n); else got += +v; });
+  const om = settings && settings.oral_max != null ? +settings.oral_max : null;
+  return { got, full, missing, om, oral: (full > 0 && om != null) ? Math.round(got / full * om * 100) / 100 : null };
+}
 function openGrades(sess) {
   const target = sess || S; if (!target) return;
-  const m = (target.written_max != null && target.status === "graded") ? { w: +target.written_max, o: +target.oral_max } : gradeMax();
-  if (m.w == null || m.o == null) { alert("لم تُضبط الدرجة الكاملة للكتابي والشفاهي بعد. يضبطها المدير من «الإدارة»."); return; }
-  $("mGrades").dataset.sid = target.id; $("mGrades").dataset.wm = m.w; $("mGrades").dataset.om = m.o;
+  const wm = settings && settings.written_max != null ? +settings.written_max : null;
+  const o = oralFrom(target.lesson_scores || {});
+  if (wm == null || o.om == null) { alert("لم تُضبط الدرجة الكاملة للكتابي والشفاهي بعد. يضبطها المدير من «الإدارة»."); return; }
+  if (!o.full) { alert("لم تُحدَّد درجات الدروس بعد. يحددها المدير من «الإدارة»."); return; }
+  $("mGrades").dataset.sid = target.id; $("mGrades").dataset.wm = wm; $("mGrades").dataset.om = o.om; $("mGrades").dataset.oral = o.oral;
   $("gWho").textContent = stName(target.student_id) + " • رواية " + rwName(target.riwaya_id);
-  $("gW").value = target.written != null ? target.written : ""; $("gO").value = target.oral != null ? target.oral : "";
-  $("gWmax").textContent = "من " + m.w; $("gOmax").textContent = "من " + m.o; $("gErr").textContent = "";
+  const st = allStudents.find(x => x.id === target.student_id) || {};
+  $("gW").value = target.written != null ? target.written : (st.written != null ? st.written : "");
+  $("gO").value = o.oral; $("gWmax").textContent = "من " + wm; $("gOmax").textContent = "من " + o.om;
+  $("gBreak").textContent = "مجموع الدروس: " + o.got + " من " + o.full + (o.missing.length ? " • دروس بلا درجة (تُحسب صفرًا): " + o.missing.join("، ") : "");
+  $("gErr").textContent = "";
   $("mGrades").classList.remove("hidden"); calcTotal(); setTimeout(() => $("gW").focus(), 50);
 }
 function calcTotal() {
-  const wm = +$("mGrades").dataset.wm, om = +$("mGrades").dataset.om, w = num($("gW").value), o = num($("gO").value);
+  const wm = +$("mGrades").dataset.wm, om = +$("mGrades").dataset.om, w = num($("gW").value), o = +$("mGrades").dataset.oral;
   let err = "";
   if (!isNaN(w) && (w < 0 || w > wm)) err = "درجة الكتابي يجب أن تكون بين 0 و" + wm;
-  if (!isNaN(o) && (o < 0 || o > om)) err = "درجة الشفاهي يجب أن تكون بين 0 و" + om;
   $("gErr").textContent = err;
-  $("gTotal").textContent = "المجموع: " + (isNaN(w) || isNaN(o) ? "—" : (w + o) + " من " + (wm + om));
-  return !err && !isNaN(w) && !isNaN(o);
+  const ok = !isNaN(w) && !isNaN(o);
+  const tot = Math.round((w + o) * 100) / 100;
+  $("gTotal").textContent = "المجموع: " + (ok ? tot + " من " + (wm + om) : "—");
+  $("gPct").textContent = "النتيجة من 100: " + (ok ? Math.round(tot / (wm + om) * 1000) / 10 : "—");
+  return !err && ok;
 }
-$("gW").oninput = calcTotal; $("gO").oninput = calcTotal;
-$("gW").addEventListener("keydown", e => { if (e.key === "Enter") $("gO").focus(); });
-$("gO").addEventListener("keydown", e => { if (e.key === "Enter") $("gSave").click(); });
+$("gW").oninput = calcTotal;
+$("gW").addEventListener("keydown", e => { if (e.key === "Enter") $("gSave").click(); });
 $("bFinish").onclick = () => openGrades();
 $("gCancel").onclick = () => $("mGrades").classList.add("hidden");
 $("gSave").onclick = async () => {
-  if (!calcTotal()) { if (!$("gErr").textContent) $("gErr").textContent = "اكتب الدرجتين."; return; }
-  const sid = $("mGrades").dataset.sid, wm = +$("mGrades").dataset.wm, om = +$("mGrades").dataset.om, w = num($("gW").value), o = num($("gO").value);
+  if (!calcTotal()) { if (!$("gErr").textContent) $("gErr").textContent = "اكتب درجة الكتابي."; return; }
+  const sid = $("mGrades").dataset.sid, wm = +$("mGrades").dataset.wm, om = +$("mGrades").dataset.om, w = num($("gW").value), o = +$("mGrades").dataset.oral;
   $("gSave").disabled = true;
   try {
     await api.saveGrades(sid, w, o, wm, om, me.id);
     $("mGrades").classList.add("hidden");
     if (S && S.id === sid) { Object.assign(S, { written: w, oral: o, written_max: wm, oral_max: om, status: "graded" }); $("xMeta").textContent = "رواية " + rwName(S.riwaya_id) + " • " + fmtDate(S.started_at) + " • مكتمل"; }
     if (!$("vRecords").classList.contains("hidden")) renderRecords();
-    alert("حُفظت النتيجة: المجموع " + (w + o) + " من " + (wm + om));
+    alert("حُفظت النتيجة: المجموع " + Math.round((w + o) * 100) / 100 + " من " + (wm + om) + " • من 100: " + Math.round((w + o) / (wm + om) * 1000) / 10);
   } catch (e) { $("gErr").textContent = /صلاحية/.test(e.message) ? e.message : "لم تُحفظ النتيجة: " + e.message; }
   finally { $("gSave").disabled = false; }
 };
@@ -546,7 +638,7 @@ async function renderRecords() {
     const d = document.createElement("div"); d.className = "item";
     d.innerHTML = '<div class="grow"><b>' + esc(fmtTime(x.started_at)) + "</b> • رواية " + esc(rwName(x.riwaya_id)) +
       ' <span class="tag ' + (done ? "graded" : "open") + '">' + (done ? "مكتمل" : "مفتوح") + "</span>" +
-      (done ? '<div class="muted">الكتابي ' + esc(x.written) + " من " + esc(x.written_max) + " • الشفاهي " + esc(x.oral) + " من " + esc(x.oral_max) + " • المجموع " + esc((+x.written) + (+x.oral)) + " من " + esc((+x.written_max) + (+x.oral_max)) + "</div>" : "") + "</div>";
+      (done ? '<div class="muted">الكتابي ' + esc(x.written) + " من " + esc(x.written_max) + " • الشفاهي " + esc(x.oral) + " من " + esc(x.oral_max) + " • المجموع " + esc(Math.round(((+x.written) + (+x.oral)) * 100) / 100) + " من " + esc((+x.written_max) + (+x.oral_max)) + " • من 100: " + esc(Math.round(((+x.written) + (+x.oral)) / ((+x.written_max) + (+x.oral_max)) * 1000) / 10) + "</div>" : "") + "</div>";
     const add = (t, cls, fn) => { const b = document.createElement("button"); b.className = "btn " + cls; b.textContent = t; b.onclick = fn; d.appendChild(b); };
     add(done ? "فتح الاختبار" : "استئناف", "", () => openSession(x.id));
     if (done) {
@@ -627,6 +719,8 @@ async function renderAdmin() {
   $("aRiwayat").innerHTML = riwayat.map(r => '<div class="item">' + esc(r.name) + "</div>").join("");
   $("aWmax").value = settings.written_max != null ? settings.written_max : ""; $("aOmax").value = settings.oral_max != null ? settings.oral_max : "";
   $("aMaxMsg").textContent = settings.written_max != null ? "" : "لم تُضبط بعد — مطلوبة قبل إدخال الدرجات.";
+  const lm = settings.lesson_max || {};
+  $("aLessons").innerHTML = (window.TAHAJJI_LESSONS || []).map(L => '<div class="item"><div class="grow">' + esc(L.name + " · " + L.title) + '</div><input type="text" inputmode="decimal" data-n="' + L.n + '" style="max-width:110px;text-align:center;font-weight:700" value="' + esc(lm[L.n] != null ? lm[L.n] : "") + '"></div>').join("");
   const t = certTemplate(); $("cInst").value = t.institute; $("cSup").value = t.supervision; $("cDept").value = t.dept; $("cCourse").value = t.course; $("cMgr").value = t.managerName; $("cDir").value = t.directorName;
   try { const ex = await api.listExaminers(); $("aExList").innerHTML = ex.map(x => '<div class="item">' + esc(x.display_name || x.user_id) + (x.is_admin ? ' <span class="tag graded">مدير</span>' : "") + "</div>").join(""); } catch (e) {}
 }
@@ -635,6 +729,10 @@ adminDo("fStudent", async () => { const names = $("aStudent").value.split(/\n+/)
 adminDo("fRiwaya", async () => { await api.addRiwaya($("aRiwaya").value.trim()); $("aRiwaya").value = ""; });
 adminDo("fMax", async () => { const w = num($("aWmax").value), o = num($("aOmax").value); if (!(w > 0 && o > 0)) throw new Error("اكتب درجتين أكبر من صفر"); await api.saveSettings({ written_max: w, oral_max: o }); settings = await api.getSettings(); });
 adminDo("fCert", async () => { const t = Object.assign({}, (settings && settings.cert_template) || {}, { institute: $("cInst").value.trim(), supervision: $("cSup").value.trim(), dept: $("cDept").value.trim(), course: $("cCourse").value.trim(), managerName: $("cMgr").value.trim(), directorName: $("cDir").value.trim() }); await api.saveSettings({ cert_template: t }); $("cMsg").textContent = "حُفظ ✓"; });
+$("bAll").onclick = () => { const v = $("aAll").value.trim(); $("aLessons").querySelectorAll("input").forEach(i => i.value = v); };
+adminDo("fLessons", async () => { const lm = {}; let bad = false;
+  $("aLessons").querySelectorAll("input").forEach(i => { const t = i.value.trim(); if (t === "") return; const v = num(t); if (!(v > 0)) bad = true; else lm[i.dataset.n] = v; });
+  if (bad) throw new Error("درجة الدرس يجب أن تكون أكبر من صفر"); await api.saveSettings({ lesson_max: lm }); settings = await api.getSettings(); $("aLMsg").textContent = "حُفظ ✓"; });
 adminDo("fEx", async () => { await api.addExaminer(loginEmail($("aExEmail").value), $("aExName").value.trim(), $("aExAdmin").checked); $("aExEmail").value = ""; $("aExName").value = ""; });
 
 boot();
