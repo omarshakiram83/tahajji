@@ -696,12 +696,14 @@ async function closeWord() {
   shown = false; if (ctl) ctl.hideOnly(); $("wordBar").classList.add("hidden");
   pushDisplay();
 }
+/* رقم نسخة البرنامج: إن كانت شاشة الطالب على نسخة أقدم تُحدّث نفسها */
+const APP_VER = ((document.querySelector('script[src*="frame.js"]') || {}).src || "").split("v=")[1] || "";
 /* شاشة الطالب ترى الدرس المفتوح كاملًا، والمربعات المعلَّمة، والكلمة الكبيرة عند الضغطتين */
 let focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [], picksBy = {};   // الكلمات المختارة للعرض، لكل درس على حدة
 function pushDisplay(off) {
   if (!S) return;
   const d = off ? { lesson: null, shown: false, at: Date.now() }
-              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, at: Date.now() };
+              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, v: APP_VER, at: Date.now() };
   const tk = S.display_token, sid = S.id;
   clearTimeout(dispTimer);
   dispTimer = setTimeout(() => persist("display", () => api.setDisplay(tk, sid, d)), off ? 0 : 120);

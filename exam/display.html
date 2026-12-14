@@ -59,6 +59,13 @@ let stateKey = "";
 /* الطالب يرى الدرس الذي فتحه الممتحن كاملًا، والمربعات المعلَّمة، والكلمة كبيرة عند الضغطتين */
 async function apply(d) {
   if (!d) return;
+  // الممتحن على نسخة أحدث من هذه الشاشة: تُعاد بالنسخة الجديدة (مرة واحدة لكل نسخة)
+  const mine = ((document.querySelector('script[src*="frame.js"]') || {}).src || "").split("v=")[1] || "";
+  if (d.v && mine && d.v !== mine) {
+    let tried = ""; try { tried = sessionStorage.getItem("exam-upd") || ""; } catch (e) {}
+    if (tried !== d.v) { try { sessionStorage.setItem("exam-upd", d.v); } catch (e) {}
+      const u = new URL(location.href); u.searchParams.set("u", d.v); location.replace(u.href); return; }
+  }
   const key = JSON.stringify([d.lesson || null, d.marks || [], d.shown ? d.g : -1, d.focus, d.many || [], d.fit]);
   if (key === stateKey) return;
   stateKey = key;
