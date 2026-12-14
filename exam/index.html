@@ -340,7 +340,9 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <button class="btn ghost" id="bLeave">خروج من الاختبار</button>
   </div>
   <div class="lessons" id="lessonBar"></div>
-  <div class="lgrade" id="lgBar"><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span></div>
+  <div class="lgrade" id="lgBar"><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span>
+    <span id="lgSet" class="hidden" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">الدرجة الكاملة لهذا الدرس: <input type="text" id="lgSetIn" inputmode="decimal" style="width:90px;font-size:20px;min-height:44px" aria-label="الدرجة الكاملة للدرس">
+      <button class="btn solid" id="bLgOne" type="button">حفظ لهذا الدرس</button><button class="btn" id="bLgAll" type="button">نفسها لكل الدروس</button></span></div>
   <div class="hint" id="hint">ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب</div>
   <div class="stage" id="stage">
     <div class="loading" id="stageLoading">جارٍ تحميل الدرس…</div>
@@ -642,8 +644,23 @@ function renderLessonGrade() {
   const v = S.lesson_scores ? S.lesson_scores[n] : null;
   $("lgIn").value = v != null ? v : ""; $("lgIn").disabled = mx == null;
   $("lgMax").textContent = mx != null ? "من " + mx : "";
-  $("lgMsg").className = mx == null ? "bad" : ""; $("lgMsg").textContent = mx == null ? "لم تُحدَّد درجة هذا الدرس بعد (من الإدارة)" : "";
+  const canSet = mx == null && me && me.isAdmin;
+  $("lgIn").classList.toggle("hidden", canSet); $("lgSet").classList.toggle("hidden", !canSet);
+  $("lgMsg").className = mx == null ? "bad" : ""; $("lgMsg").textContent = mx == null && !canSet ? "لم تُحدَّد الدرجة الكاملة لهذا الدرس بعد — يحددها المدير" : "";
 }
+/* تحديد الدرجة الكاملة للدرس من شاشة الاختبار نفسها (للمدير) */
+async function setLessonMax(all) {
+  const v = num($("lgSetIn").value);
+  if (!(v > 0)) { $("lgMsg").className = "bad"; $("lgMsg").textContent = "اكتب رقمًا أكبر من صفر"; return; }
+  const lm = Object.assign({}, (settings && settings.lesson_max) || {});
+  if (all) (window.TAHAJJI_LESSONS || []).forEach(L => { if (lm[L.n] == null || lm[L.n] === "") lm[L.n] = v; });
+  else lm[curLessonN()] = v;
+  try { await api.saveSettings({ lesson_max: lm }); settings = await api.getSettings(); $("lgSetIn").value = ""; renderLessonGrade(); $("lgMsg").className = "ok"; $("lgMsg").textContent = "✓ اكتب الآن درجة الطالب"; $("lgIn").focus(); }
+  catch (e) { $("lgMsg").className = "bad"; $("lgMsg").textContent = "لم تُحفظ: " + e.message; }
+}
+$("bLgOne").onclick = () => setLessonMax(false);
+$("bLgAll").onclick = () => setLessonMax(true);
+$("lgSetIn").addEventListener("keydown", e => { if (e.key === "Enter") setLessonMax(false); });
 function saveLessonGrade() {
   const n = curLessonN(), mx = lessonMax(n); if (!S || mx == null) return;
   const raw = $("lgIn").value.trim(), v = raw === "" ? null : num(raw);
