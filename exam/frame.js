@@ -17,6 +17,19 @@
      box-shadow:none !important; transform:none !important; grid-column:auto !important; overflow:visible !important}
   body.exam-only .g.only > span{white-space:nowrap !important; transform:none !important; position:relative !important; overflow:visible !important}
   body.exam-only .g.only .tag, body.exam-only .g.only .nm{display:none !important}
+  .g.pick{outline:5px dashed #2a6fd8 !important; outline-offset:-3px}
+  /* عدة كلمات معًا على شاشة الطالب */
+  body.exam-many{background:#fff !important}
+  body.exam-many::before, body.exam-many::after{display:none !important}
+  body.exam-many #top, body.exam-many #side, body.exam-many #ctl{display:none !important}
+  body.exam-many #index > *:not(.many){display:none !important}
+  body.exam-many #index{position:fixed !important; inset:3vh 3vw !important; width:auto !important; height:auto !important; margin:0 !important; overflow:hidden !important;
+     display:grid !important; gap:2.2vh 2vw !important; grid-auto-flow:row !important; padding:0 !important; background:#fff !important}
+  body.exam-many .g.many{grid-column:auto !important; grid-row:auto !important; margin:0 !important; overflow:hidden !important; display:flex !important; align-items:center !important; justify-content:center !important}
+  body.exam-many .g.many.mk{box-shadow:none !important}
+  body.exam-many .g.many .tag, body.exam-many .g.many .nm{display:none !important}
+  body.exam-many .g.many img.bk.s{display:none !important}
+  body.exam-many .g.many > span{white-space:nowrap !important; position:relative !important; overflow:visible !important}
   body.exam-only::before, body.exam-only::after, body.exam-only #page::before, body.exam-only #page::after{display:none !important}
   `;
   /* يعمل داخل صفحة الدرس (يرى cards و __BAKED__) */
@@ -50,7 +63,56 @@
       const m = sp.querySelector('.lt') || sp.firstElementChild || sp;   // the word itself (inline), not the full-width box
       for (let i = 0; i < 70; i++) { const r = m.getBoundingClientRect(); if (r.width <= W && r.height <= H) break; f *= 0.93; setF(f); }
     }
-    ex.showOnly = g => { ex.hideOnly(); const c = C()[g]; if (!c) return false; onlyG = g; c.dataset.keepStyle = c.getAttribute('style') || ''; const sp = c.querySelector(':scope > span'); if (sp) sp.dataset.keepStyle = sp.getAttribute('style') || '';
+    /* تكبير كلمة داخل مربعها (نص: عبر --fit؛ صور مخبوزة: الارتفاع) */
+    function fitCard(c, g, hFrac) {
+      const W = c.clientWidth * 0.92, H = c.clientHeight * 0.86, sp = c.querySelector(':scope > span') || c;
+      const B = window.__BAKED__ && window.__BAKED__[g];
+      if (B && c.querySelector('img.bk.n')) { const h = Math.min(H * (hFrac || 0.62), W * B.h / B.w);
+        c.querySelectorAll('img.bk.n').forEach(im => { im.style.setProperty('height', h + 'px', 'important'); im.style.setProperty('width', 'auto', 'important'); im.style.setProperty('max-width', 'none', 'important'); im.style.setProperty('display', 'block', 'important'); }); return; }
+      const cs = getComputedStyle(c), fit0 = parseFloat(cs.getPropertyValue('--fit')) || parseFloat(getComputedStyle(sp).fontSize) || 40, dy0 = parseFloat(cs.getPropertyValue('--dy')) || 0;
+      let f = Math.min(H * 0.62, 460);
+      const setF = v => { c.style.setProperty('--fit', v + 'px'); c.style.setProperty('--dy', (dy0 * v / fit0) + 'px'); sp.style.setProperty('font-size', v + 'px', 'important'); };
+      setF(f); const m = sp.querySelector('.lt') || sp.firstElementChild || sp;
+      for (let i = 0; i < 70; i++) { const r = m.getBoundingClientRect(); if (r.width <= W && r.height <= H) break; f *= 0.93; setF(f); }
+    }
+    const keep = el => { if (el && el.dataset.keepStyle === undefined) el.dataset.keepStyle = el.getAttribute('style') || ''; };
+    const restore = el => { if (el && el.dataset.keepStyle !== undefined) { el.setAttribute('style', el.dataset.keepStyle); delete el.dataset.keepStyle; if (!el.getAttribute('style')) el.removeAttribute('style'); } };
+    let many = [];
+    function fitMany() {
+      if (!many.length) return; const ix = document.getElementById('index');
+      const B = window.__BAKED__; const txt = many.map(g => (B && B[g] && B[g].w) ? B[g].w / B[g].h * 3 : (C()[g] && C()[g].textContent || '').trim().length), longest = Math.max(...txt);   // صور مخبوزة: الطول من نسبة الصورة
+      const n = many.length, aspect = innerWidth / innerHeight;
+      let cols = longest > 14 ? (aspect > 1.4 && n > 3 ? 2 : 1) : longest > 6 ? Math.min(n, aspect > 1 ? 3 : 2) : Math.min(n, aspect > 1 ? 4 : 2);
+      cols = Math.max(1, Math.min(cols, n)); const rows = Math.ceil(n / cols);
+      ix.style.setProperty('grid-template-columns', 'repeat(' + cols + ', minmax(0,1fr))', 'important');
+      ix.style.setProperty('grid-template-rows', 'repeat(' + rows + ', minmax(0,1fr))', 'important');
+      requestAnimationFrame(() => many.forEach(g => { const c = C()[g]; if (c) fitCard(c, g, 0.7); }));
+    }
+    ex.showMany = arr => {
+      ex.hideOnly(); ex.hideMany(); many = arr.filter(g => C()[g]); if (!many.length) return;
+      const ix = document.getElementById('index'); keep(ix);
+      many.forEach(g => { const c = C()[g]; keep(c); const sp = c.querySelector(':scope > span'); keep(sp); c.querySelectorAll('img.bk').forEach(keep); c.classList.add('many'); });
+      // ترتيب الكلمات كما اختارها الممتحن
+      many.forEach((g, i) => C()[g].style.setProperty('order', i));
+      document.body.classList.add('exam-many'); fitMany(); setTimeout(fitMany, 150);
+    };
+    ex.hideMany = () => {
+      if (!many.length) return; const ix = document.getElementById('index');
+      many.forEach(g => { const c = C()[g]; if (!c) return; c.classList.remove('many'); restore(c); restore(c.querySelector(':scope > span')); c.querySelectorAll('img.bk').forEach(restore); });
+      many = []; document.body.classList.remove('exam-many'); restore(ix); dispatchEvent(new Event('resize'));
+    };
+    ex.setPicks = arr => { document.querySelectorAll('.g.pick').forEach(c => c.classList.remove('pick')); arr.forEach(g => { const c = C()[g]; if (c) c.classList.add('pick'); }); };
+    /* الدرس كله على الشاشة بلا تمرير (لشاشة الطالب) */
+    let full = false;
+    ex.fullView = on => {
+      if (on === full) return; full = on; const ix = document.getElementById('index'); if (!ix) return;
+      if (on) { if (typeof CFG !== 'undefined' && CFG.scroll) { keep(ix); ex._scroll = true; CFG.scroll = false; document.body.classList.remove('scroll');
+          const t = ix.style.getPropertyValue('grid-template-rows'); if (t) ix.style.setProperty('grid-template-rows', t.replaceAll('clamp(64px, 12vh, 130px)', 'minmax(0,1fr)').replaceAll('clamp(44px, 8vh, 90px)', 'auto'), 'important'); } }
+      else if (ex._scroll) { CFG.scroll = true; document.body.classList.add('scroll'); restore(ix); ex._scroll = false; }
+      dispatchEvent(new Event('resize'));
+    };
+    addEventListener('resize', () => setTimeout(fitMany, 60));
+    ex.showOnly = g => { ex.hideOnly(); ex.hideMany(); const c = C()[g]; if (!c) return false; onlyG = g; c.dataset.keepStyle = c.getAttribute('style') || ''; const sp = c.querySelector(':scope > span'); if (sp) sp.dataset.keepStyle = sp.getAttribute('style') || '';
       c.querySelectorAll('img.bk').forEach(im => im.dataset.keepStyle = im.getAttribute('style') || '');
       c.classList.add('only'); document.body.classList.add('exam-only'); requestAnimationFrame(fitOnly); setTimeout(fitOnly, 120); return true; };
     ex.hideOnly = () => { if (onlyG < 0) return; const c = C()[onlyG]; onlyG = -1; document.body.classList.remove('exam-only'); if (!c) return; c.classList.remove('only');

@@ -31,6 +31,7 @@ header.bar .sp{flex:1}
 .btn.red{border-color:var(--red);color:var(--red)}
 .btn.red.solid{background:var(--red);color:#fff}
 .btn.ghost{border-color:transparent;background:transparent}
+.btn[aria-pressed="true"]{background:#2a6fd8;border-color:#2a6fd8;color:#fff}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.big{font-size:19px;padding:12px 22px;min-height:54px}
 main{max-width:1100px;margin:0 auto;padding:20px 16px}
@@ -248,13 +249,15 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <span id="save2" class="pill ok"><span class="dot"></span><span class="txt">محفوظ</span></span>
     <div class="sp"></div>
     <button class="btn" id="bShow">عرض الكلمة</button>
+    <button class="btn" id="bMulti" aria-pressed="false">عرض عدة كلمات</button>
+    <button class="btn red hidden" id="bClearMulti">مسح العرض</button>
     <button class="btn" id="bStudentScreen">شاشة الطالب</button>
     <button class="btn red solid" id="bFinish">إنهاء الاختبار وإدخال الدرجات</button>
     <button class="btn ghost" id="bLeave">خروج من الاختبار</button>
   </div>
   <div class="lessons" id="lessonBar"></div>
   <div class="lgrade" id="lgBar"><span id="lgLabel"></span><input type="text" id="lgIn" inputmode="decimal" autocomplete="off" aria-label="درجة الدرس"><span class="mx" id="lgMax"></span><span id="lgMsg"></span></div>
-  <div class="hint">ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة على شاشة الطالب</div>
+  <div class="hint" id="hint">ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب</div>
   <div class="stage" id="stage">
     <div class="loading" id="stageLoading">جارٍ تحميل الدرس…</div>
     <div class="word-bar hidden" id="wordBar"><button class="btn red solid big" id="bCloseWord">إغلاق العرض ✕</button></div>
@@ -492,7 +495,7 @@ function renderLessonBar() {
 
 async function loadPage(file) {
   if (shown) await closeWord();
-  curPage = file; lastTap = -1; renderLessonBar();
+  curPage = file; lastTap = -1; picks = []; updMultiUi(); renderLessonBar();
   $("stageLoading").classList.remove("hidden");
   const old = $("stage").querySelector("iframe"); if (old) old.remove();
   const f = document.createElement("iframe"); f.title = "الدرس";
@@ -543,6 +546,7 @@ function tapMark(g) {
 /* عرض الكلمة: كبيرة في وسط الشاشة عند الطالب (وهنا أيضًا)، ولا تغيّر العلامة */
 async function showWord(g) {
   if (!S || !ctl) return;
+  if (multiOn) { togglePick(g); return; }
   lastTap = g; shown = true;
   ctl.showOnly(g); $("wordBar").classList.remove("hidden");
   wordG = g; pushDisplay();
@@ -552,17 +556,30 @@ async function closeWord() {
   pushDisplay();
 }
 /* شاشة الطالب ترى الدرس المفتوح كاملًا، والمربعات المعلَّمة، والكلمة الكبيرة عند الضغطتين */
-let focusG = -1, wordG = -1, dispTimer = null;
+let focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [];
 function pushDisplay(off) {
   if (!S) return;
   const d = off ? { lesson: null, shown: false, at: Date.now() }
-              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, at: Date.now() };
+              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], full: true, at: Date.now() };
   const tk = S.display_token, sid = S.id;
   clearTimeout(dispTimer);
   dispTimer = setTimeout(() => persist("display", () => api.setDisplay(tk, sid, d)), off ? 0 : 120);
 }
 $("bCloseWord").onclick = closeWord;
-$("bShow").onclick = () => { if (lastTap < 0) { alert("اضغط على المربع أولًا ضغطة واحدة، ثم اضغط «عرض الكلمة»."); return; } showWord(lastTap); };
+/* عدة كلمات: في هذا الوضع تضيف الضغطتان الكلمة إلى ما يُعرض على الطالب أو تزيلها، ويبقى الدرس أمامك */
+function togglePick(g) {
+  const i = picks.indexOf(g); i >= 0 ? picks.splice(i, 1) : picks.push(g);
+  lastTap = g; ctl.setPicks(picks); updMultiUi(); pushDisplay();
+}
+function updMultiUi() {
+  $("bMulti").setAttribute("aria-pressed", multiOn ? "true" : "false");
+  $("bMulti").textContent = multiOn ? "عرض عدة كلمات: يعمل (" + picks.length + ")" : "عرض عدة كلمات";
+  $("bClearMulti").classList.toggle("hidden", !multiOn);
+  $("hint").textContent = multiOn ? "ضغطتان: إضافة الكلمة إلى العرض أو إزالتها (الإطار الأزرق المتقطع) • ضغطة واحدة: تعليم المربع" : "ضغطة واحدة: تعليم المربع أو إزالة العلامة • ضغطتان: عرض الكلمة وحدها على شاشة الطالب";
+}
+$("bMulti").onclick = async () => { if (shown) await closeWord(); multiOn = !multiOn; if (!multiOn) { picks = []; if (ctl) ctl.setPicks([]); } updMultiUi(); pushDisplay(); };
+$("bClearMulti").onclick = () => { picks = []; if (ctl) ctl.setPicks([]); updMultiUi(); pushDisplay(); };
+$("bShow").onclick = () => { if (multiOn) { if (lastTap >= 0) togglePick(lastTap); else alert("اضغط على المربع ضغطة واحدة، ثم اضغط «عرض الكلمة» لإضافته إلى العرض."); return; } if (lastTap < 0) { alert("اضغط على المربع أولًا ضغطة واحدة، ثم اضغط «عرض الكلمة»."); return; } showWord(lastTap); };
 addEventListener("keydown", e => { if (e.key === "Escape" && shown) closeWord(); });
 
 /* شاشة الطالب */
