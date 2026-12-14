@@ -38,6 +38,7 @@ create table if not exists public.students (
   created_at timestamptz not null default now(),
   created_by uuid default auth.uid()
 );
+alter table public.students add column if not exists cohort text not null default '';
 
 -- الدرجة الكاملة لكل قسم يضبطها المدير؛ لا قيمة افتراضية ولا حدّ نجاح
 create table if not exists public.settings (

@@ -36,9 +36,15 @@
       },
       async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); return this.me(); },
       async signOut() { await sb.auth.signOut(); },
-      async listStudents() { return ok(await sb.from("students").select("*").order("name")); },
-      async addStudent(name) { return ok(await sb.from("students").insert({ name }).select().single()); },
-      async renameStudent(id, name) { ok(await sb.from("students").update({ name }).eq("id", id)); },
+      async listStudents() { return ok(await sb.from("students").select("*").order("created_at")); },
+      async addStudents(names, cohort) { return ok(await sb.from("students").insert(names.map(name => ({ name, cohort: cohort || "" }))).select()); },
+      async updateStudent(id, patch) { ok(await sb.from("students").update(patch).eq("id", id)); },
+      /* حذف الطالب؛ إن كان له اختبارات محفوظة لا يُحذف بل يُخفى من القوائم */
+      async removeStudent(id) {
+        const { error } = await sb.from("students").delete().eq("id", id);
+        if (!error) return "deleted";
+        ok(await sb.from("students").update({ active: false }).eq("id", id)); return "hidden";
+      },
       async listRiwayat() { return ok(await sb.from("riwayat").select("*").order("created_at")); },
       async addRiwaya(name) { return ok(await sb.from("riwayat").insert({ name }).select().single()); },
       async getSettings() { return ok(await sb.from("settings").select("*").eq("id", 1).single()); },
@@ -103,9 +109,10 @@
       async me() { await wait(); const d = load(); const u = d.users.find(x => x.id === cur()); return u ? { id: u.id, email: u.email, name: u.name, isExaminer: true, isAdmin: u.admin } : null; },
       async signIn(email, pw) { await wait(); const d = load(); const u = d.users.find(x => x.email === email && x.pw === pw); if (!u) throw new Error("Invalid login credentials"); sessionStorage.setItem("exam-mock-user", u.id); return this.me(); },
       async signOut() { sessionStorage.removeItem("exam-mock-user"); },
-      async listStudents() { await wait(); return need().d.students.slice().sort((a, b) => a.name.localeCompare(b.name, "ar")); },
-      async addStudent(name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); const s = { id: uid(), name, notes: "", active: true, created_at: new Date().toISOString() }; d.students.push(s); save(d); return s; },
-      async renameStudent(id, name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); d.students.find(s => s.id === id).name = name; save(d); },
+      async listStudents() { await wait(); return need().d.students.slice(); },
+      async addStudents(names, cohort) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); const out = names.map(name => ({ id: uid(), name, cohort: cohort || "", notes: "", active: true, created_at: new Date().toISOString() })); d.students.push(...out); save(d); return out; },
+      async updateStudent(id, p) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); Object.assign(d.students.find(s => s.id === id), p); save(d); },
+      async removeStudent(id) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); if (d.sessions.some(x => x.student_id === id)) { d.students.find(s => s.id === id).active = false; save(d); return "hidden"; } d.students = d.students.filter(s => s.id !== id); save(d); return "deleted"; },
       async listRiwayat() { await wait(); return need().d.riwayat; },
       async addRiwaya(name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); if (d.riwayat.some(r => r.name === name)) throw new Error("الرواية موجودة"); const r = { id: uid(), name }; d.riwayat.push(r); save(d); return r; },
       async getSettings() { await wait(); return need().d.settings; },

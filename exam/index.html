@@ -156,7 +156,14 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <section id="vAdmin" class="hidden">
     <div class="panel">
       <h2>الطلاب</h2>
-      <form class="row" id="fStudent"><div><label class="f" for="aStudent">اسم طالب جديد</label><input type="text" id="aStudent" required></div><button class="btn solid">إضافة</button></form>
+      <form id="fStudent">
+        <label class="f" for="aStudent">أسماء الطلاب الجدد — اسم في كل سطر (يمكن لصق القائمة كلها)</label>
+        <textarea id="aStudent" rows="5" required></textarea>
+        <div class="row">
+          <div><label class="f" for="aCohort">الدفعة</label><input type="text" id="aCohort" value="الدفعة الأولى" list="cohortList"><datalist id="cohortList"></datalist></div>
+          <button class="btn solid">إضافة الأسماء</button>
+        </div>
+      </form>
       <div class="list" id="aStudents" style="margin-top:14px"></div>
     </div>
     <div class="panel">
@@ -293,7 +300,7 @@ const num = v => { const s = String(v == null ? "" : v).trim().replace(/[٠-٩]/
 const PAGES = [];
 (window.TAHAJJI_LESSONS || []).forEach(L => (L.pages || []).forEach(p => PAGES.push({ file: p.file, label: L.n + " · " + p.title, lesson: L })));
 
-let api = null, me = null, students = [], riwayat = [], settings = null;
+let api = null, me = null, students = [], allStudents = [], riwayat = [], settings = null;
 let S = null;              // الجلسة الحالية
 let marks = {};            // lesson -> Set(g)
 let curPage = null, ctl = null, lastTap = -1, shown = false;
@@ -349,10 +356,13 @@ async function afterLogin() {
   if (last) { $("sStudent").value = last.s || ""; $("sRiwaya").value = last.r || ""; onPick(); }
 }
 async function loadBasics() {
-  [students, riwayat, settings] = await Promise.all([api.listStudents(), api.listRiwayat(), api.getSettings()]);
+  [allStudents, riwayat, settings] = await Promise.all([api.listStudents(), api.listRiwayat(), api.getSettings()]);
+  students = allStudents;
   const opt = (arr, ph) => '<option value="">' + ph + "</option>" + arr.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("");
-  $("sStudent").innerHTML = opt(students, "— اختر الطالب —");
-  $("rStudent").innerHTML = opt(students, "— اختر الطالب —");
+  const byCohort = (arr, ph) => { const cs = [...new Set(arr.map(s => s.cohort || ""))]; if (cs.length < 2) return opt(arr, ph);
+    return '<option value="">' + ph + "</option>" + cs.map(c => '<optgroup label="' + esc(c || "بلا دفعة") + '">' + arr.filter(s => (s.cohort || "") === c).map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>").join("") + "</optgroup>").join(""); };
+  $("sStudent").innerHTML = byCohort(allStudents.filter(s => s.active !== false), "— اختر الطالب —");
+  $("rStudent").innerHTML = byCohort(allStudents, "— اختر الطالب —");
   $("sRiwaya").innerHTML = opt(riwayat, "— اختر الرواية —");
 }
 const stName = id => (students.find(s => s.id === id) || {}).name || "؟";
@@ -587,11 +597,23 @@ $("bIssue").onclick = async () => {
 async function renderAdmin() {
   $("aErr").textContent = "";
   await loadBasics();
-  $("aStudents").innerHTML = ""; students.forEach(s => {
-    const d = document.createElement("div"); d.className = "item"; const i = document.createElement("input"); i.type = "text"; i.value = s.name; i.className = "grow";
-    const b = document.createElement("button"); b.className = "btn"; b.textContent = "حفظ الاسم";
-    b.onclick = async () => { try { await api.renameStudent(s.id, i.value.trim()); b.textContent = "حُفظ ✓"; } catch (e) { $("aErr").textContent = e.message; } };
-    d.append(i, b); $("aStudents").appendChild(d);
+  $("aStudents").innerHTML = "";
+  const cohorts = [...new Set(allStudents.map(s => s.cohort || ""))];
+  $("cohortList").innerHTML = cohorts.filter(Boolean).map(c => '<option value="' + esc(c) + '">').join("");
+  cohorts.forEach(co => {
+    const h = document.createElement("div"); h.className = "muted"; h.style.cssText = "margin:10px 0 2px;font-weight:700";
+    h.textContent = (co || "بلا دفعة") + " — " + allStudents.filter(s => (s.cohort || "") === co && s.active !== false).length + " طالب"; $("aStudents").appendChild(h);
+    allStudents.filter(s => (s.cohort || "") === co).forEach(s => {
+      const d = document.createElement("div"); d.className = "item"; if (s.active === false) d.style.opacity = ".55";
+      const i = document.createElement("input"); i.type = "text"; i.value = s.name; i.className = "grow"; i.setAttribute("aria-label", "اسم الطالب");
+      const c = document.createElement("input"); c.type = "text"; c.value = s.cohort || ""; c.style.maxWidth = "170px"; c.setAttribute("aria-label", "الدفعة"); c.setAttribute("list", "cohortList");
+      const b = document.createElement("button"); b.className = "btn"; b.textContent = "حفظ";
+      b.onclick = async () => { try { await api.updateStudent(s.id, { name: i.value.trim(), cohort: c.value.trim() }); b.textContent = "حُفظ ✓"; } catch (e) { $("aErr").textContent = e.message; } };
+      const r = document.createElement("button"); r.className = "btn red";
+      if (s.active === false) { r.textContent = "إظهار"; r.onclick = async () => { await api.updateStudent(s.id, { active: true }); renderAdmin(); }; }
+      else { r.textContent = "حذف"; r.onclick = async () => { if (!confirm("حذف " + s.name + "؟")) return; try { const res = await api.removeStudent(s.id); if (res === "hidden") alert("لهذا الطالب اختبارات محفوظة، فلم يُحذف حتى لا تضيع نتائجه، بل أُخفي من قائمة بدء الاختبار. يمكنك إظهاره متى شئت."); renderAdmin(); } catch (e) { $("aErr").textContent = e.message; } }; }
+      d.append(i, c, b, r); $("aStudents").appendChild(d);
+    });
   });
   $("aRiwayat").innerHTML = riwayat.map(r => '<div class="item">' + esc(r.name) + "</div>").join("");
   $("aWmax").value = settings.written_max != null ? settings.written_max : ""; $("aOmax").value = settings.oral_max != null ? settings.oral_max : "";
@@ -600,7 +622,7 @@ async function renderAdmin() {
   try { const ex = await api.listExaminers(); $("aExList").innerHTML = ex.map(x => '<div class="item">' + esc(x.display_name || x.user_id) + (x.is_admin ? ' <span class="tag graded">مدير</span>' : "") + "</div>").join(""); } catch (e) {}
 }
 const adminDo = (form, fn) => $(form).addEventListener("submit", async e => { e.preventDefault(); $("aErr").textContent = ""; try { await fn(); await renderAdmin(); } catch (err) { $("aErr").textContent = err.message; } });
-adminDo("fStudent", async () => { await api.addStudent($("aStudent").value.trim()); $("aStudent").value = ""; });
+adminDo("fStudent", async () => { const names = $("aStudent").value.split(/\n+/).map(x => x.replace(/^[\s\d٠-٩.\-–)]+/, "").trim()).filter(Boolean); if (!names.length) throw new Error("اكتب اسمًا واحدًا على الأقل"); const known = new Set(allStudents.map(s => s.name)); const fresh = names.filter(n => !known.has(n)); if (fresh.length) await api.addStudents(fresh, $("aCohort").value.trim()); $("aStudent").value = ""; $("aErr").textContent = "أُضيف " + fresh.length + " اسمًا" + (names.length > fresh.length ? " (وتُرك " + (names.length - fresh.length) + " لأنه موجود مسبقًا)" : ""); });
 adminDo("fRiwaya", async () => { await api.addRiwaya($("aRiwaya").value.trim()); $("aRiwaya").value = ""; });
 adminDo("fMax", async () => { const w = num($("aWmax").value), o = num($("aOmax").value); if (!(w > 0 && o > 0)) throw new Error("اكتب درجتين أكبر من صفر"); await api.saveSettings({ written_max: w, oral_max: o }); settings = await api.getSettings(); });
 adminDo("fCert", async () => { const t = Object.assign({}, (settings && settings.cert_template) || {}, { institute: $("cInst").value.trim(), supervision: $("cSup").value.trim(), dept: $("cDept").value.trim(), course: $("cCourse").value.trim(), managerName: $("cMgr").value.trim(), directorName: $("cDir").value.trim() }); await api.saveSettings({ cert_template: t }); $("cMsg").textContent = "حُفظ ✓"; });
