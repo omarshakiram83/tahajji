@@ -13,14 +13,33 @@ create table if not exists public.examiners (
   created_at   timestamptz not null default now()
 );
 
+-- حسابات اللجنة: الحساب معطّل = لا يقرأ ولا يكتب شيئًا فورًا (الصلاحيات تُقرأ من هنا في كل طلب)
+alter table public.examiners add column if not exists login        text;
+alter table public.examiners add column if not exists active       boolean not null default true;
+alter table public.examiners add column if not exists can_sessions boolean not null default false;  -- إدارة جلسات الاختبار
+alter table public.examiners add column if not exists can_grade    boolean not null default false;  -- إدخال درجته في خانته
+alter table public.examiners add column if not exists can_certs    boolean not null default false;  -- إصدار الشهادات
+
 create or replace function public.is_examiner() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.examiners where user_id = auth.uid())
+  select exists (select 1 from public.examiners where user_id = auth.uid() and active)
 $$;
 
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.examiners where user_id = auth.uid() and is_admin)
+  select exists (select 1 from public.examiners where user_id = auth.uid() and is_admin and active)
+$$;
+
+-- تعديل مباشر من محرّر SQL في Supabase (صاحب قاعدة البيانات، لا مستخدم من المنصة)
+create or replace function public.db_owner_context() returns boolean language sql stable as $$
+  select auth.uid() is null and coalesce(current_setting('role', true), 'none') not in ('authenticated', 'anon')
+$$;
+
+-- صلاحية بعينها: sessions | grade | certs (الحساب الرئيسي له كل الصلاحيات)
+create or replace function public.can(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.examiners e where e.user_id = auth.uid() and e.active and
+    (e.is_admin or case p when 'sessions' then e.can_sessions when 'grade' then e.can_grade when 'certs' then e.can_certs else false end))
 $$;
 
 -- ───────────── الروايات والطلاب والإعدادات ─────────────
@@ -77,6 +96,12 @@ create table if not exists public.sessions (
   constraint oral_ok    check (oral    is null or (oral    >= 0 and oral    <= oral_max))
 );
 alter table public.sessions add column if not exists lesson_scores jsonb not null default '{}'::jsonb;
+-- أدوار الجلسة يعيّنها الحساب الرئيسي: المختبِر (فارغ = من أنشأ الجلسة)، لجنة ١، لجنة ٢
+alter table public.sessions add column if not exists tester_id uuid references auth.users(id);
+alter table public.sessions add column if not exists c1_id     uuid references auth.users(id);
+alter table public.sessions add column if not exists c2_id     uuid references auth.users(id);
+-- الدروس الداخلة في الاختبار (فارغ = كل درس له درجة كاملة)
+alter table public.sessions add column if not exists lessons   int[];
 create index if not exists sessions_student on public.sessions (student_id, riwaya_id, started_at desc);
 
 -- المربعات المعلَّمة: صف لكل مربع (الدرس + رقم المربع)
@@ -113,19 +138,72 @@ begin new.updated_at = now(); return new; end $$;
 drop trigger if exists sessions_touch on public.sessions;
 create trigger sessions_touch before update on public.sessions for each row execute function public.touch_updated();
 
--- تعديل الدرجات بعد حفظها: للمدير أو للممتحن صاحب الجلسة فقط
+-- لا يشغل شخص واحد دورين في الجلسة نفسها
+create or replace function public.check_roles(t uuid, a uuid, b uuid) returns void language plpgsql as $$
+begin
+  if (t is not null and (t = a or t = b)) or (a is not null and a = b) then
+    raise exception 'لا يشغل شخص واحد دورين في الاختبار نفسه';
+  end if;
+end $$;
+
+-- النتيجة لا تُكتب مباشرة: تُحسب على الخادم من درجات الدروس عند «إنهاء الاختبار».
+-- والأدوار ودروس الاختبار يعيّنها الحساب الرئيسي وحده.
 create or replace function public.guard_grades() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if (new.written is distinct from old.written or new.oral is distinct from old.oral)
-     and old.status = 'graded'
-     and not (public.is_admin() or old.examiner_id = auth.uid()) then
-    raise exception 'ليس لديك صلاحية تعديل هذه النتيجة';
+  if coalesce(current_setting('app.grading', true), '') <> '1' and not public.db_owner_context() then
+    if (new.written, new.oral, new.written_max, new.oral_max, new.status, new.lesson_scores, new.graded_at, new.graded_by)
+       is distinct from (old.written, old.oral, old.written_max, old.oral_max, old.status, old.lesson_scores, old.graded_at, old.graded_by)
+       and not public.is_admin() then
+      raise exception 'النتيجة تُحسب من درجات الدروس عند «إنهاء الاختبار»، ولا تُعدَّل مباشرة';
+    end if;
+    if (new.tester_id, new.c1_id, new.c2_id, new.lessons, new.examiner_id, new.student_id, new.riwaya_id)
+       is distinct from (old.tester_id, old.c1_id, old.c2_id, old.lessons, old.examiner_id, old.student_id, old.riwaya_id)
+       and not public.is_admin() then
+      raise exception 'تعيين المختبِر واللجنة ودروس الاختبار للحساب الرئيسي فقط';
+    end if;
   end if;
+  perform public.check_roles(coalesce(new.tester_id, new.examiner_id), new.c1_id, new.c2_id);
   return new;
 end $$;
 drop trigger if exists sessions_guard on public.sessions;
 create trigger sessions_guard before update on public.sessions for each row execute function public.guard_grades();
+
+-- جلسة جديدة: تبدأ مفتوحة بلا نتيجة، ومن غير الحساب الرئيسي لا تعيين للجنة
+create or replace function public.guard_session_insert() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() and not public.db_owner_context() then
+    if new.c1_id is not null or new.c2_id is not null or new.lessons is not null
+       or (new.tester_id is not null and new.tester_id <> auth.uid()) then
+      raise exception 'تعيين المختبِر واللجنة ودروس الاختبار للحساب الرئيسي فقط';
+    end if;
+    new.status := 'open'; new.written := null; new.oral := null; new.written_max := null; new.oral_max := null;
+    new.lesson_scores := '{}'::jsonb; new.graded_at := null; new.graded_by := null;
+  end if;
+  perform public.check_roles(coalesce(new.tester_id, new.examiner_id), new.c1_id, new.c2_id);
+  return new;
+end $$;
+drop trigger if exists sessions_guard_ins on public.sessions;
+create trigger sessions_guard_ins before insert on public.sessions for each row execute function public.guard_session_insert();
+
+-- درجة الكتابي يدخلها من له إدارة الجلسات؛ وبقية بيانات الطالب للحساب الرئيسي
+create or replace function public.guard_students() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare wm numeric;
+begin
+  if not public.is_admin() and not public.db_owner_context() and (new.name, new.notes, new.active, new.cohort, new.created_by)
+     is distinct from (old.name, old.notes, old.active, old.cohort, old.created_by) then
+    raise exception 'تعديل بيانات الطلاب للحساب الرئيسي فقط';
+  end if;
+  select written_max into wm from public.settings where id = 1;
+  if new.written is not null and (new.written < 0 or (wm is not null and new.written > wm)) then
+    raise exception 'درجة الكتابي يجب أن تكون بين 0 و%', wm;
+  end if;
+  return new;
+end $$;
+drop trigger if exists students_guard on public.students;
+create trigger students_guard before update on public.students for each row execute function public.guard_students();
 
 -- ───────────── الصلاحيات (RLS) ─────────────
 alter table public.examiners    enable row level security;
@@ -153,26 +231,29 @@ do $$ declare t text; begin
 end $$;
 
 -- كل ممتحن: الجلسات والعلامات والدرجات والشهادات
+-- كل حساب يقرأ (عرض فقط)؛ والكتابة بحسب صلاحياته، ويتحقق منها الخادم في كل طلب
 drop policy if exists ex_ins on public.sessions;
-create policy ex_ins on public.sessions for insert to authenticated with check (public.is_examiner() and examiner_id = auth.uid());
-drop policy if exists ex_del_sess on public.sessions;   -- حذف اختبار: المدير أو الممتحن الذي أجراه
-create policy ex_del_sess on public.sessions for delete to authenticated using (public.is_admin() or examiner_id = auth.uid());
+create policy ex_ins on public.sessions for insert to authenticated with check (public.can('sessions') and examiner_id = auth.uid());
+drop policy if exists ex_del_sess on public.sessions;   -- حذف اختبار: الحساب الرئيسي، أو من أنشأه وله إدارة الجلسات
+create policy ex_del_sess on public.sessions for delete to authenticated using (public.is_admin() or (examiner_id = auth.uid() and public.can('sessions')));
 drop policy if exists ex_upd on public.sessions;
-create policy ex_upd on public.sessions for update to authenticated using (public.is_examiner()) with check (public.is_examiner());
+create policy ex_upd on public.sessions for update to authenticated using (public.can('sessions')) with check (public.can('sessions'));
 
--- الممتحن يُدخل درجة الكتابي للطالب قبل الاختبار
+-- درجة الكتابي قبل الاختبار (لمن له إدارة الجلسات)
 drop policy if exists ex_students_upd on public.students;
-create policy ex_students_upd on public.students for update to authenticated using (public.is_examiner()) with check (public.is_examiner());
+create policy ex_students_upd on public.students for update to authenticated using (public.can('sessions')) with check (public.can('sessions'));
 
 drop policy if exists ex_marks on public.marks;
-create policy ex_marks on public.marks for all to authenticated using (public.is_examiner()) with check (public.is_examiner());
+create policy ex_marks on public.marks for all to authenticated using (public.can('sessions')) with check (public.can('sessions'));
 
 drop policy if exists ex_log on public.grade_log;
-create policy ex_log on public.grade_log for insert to authenticated with check (public.is_examiner());
+create policy ex_log on public.grade_log for insert to authenticated with check (public.can('sessions'));
 
+-- الشهادة: لمن له صلاحية الشهادات، وللاختبار المعتمدة نتيجته فقط (أو شهادة يدوية)
 alter table public.certificates alter column session_id drop not null;   -- الشهادات اليدوية
 drop policy if exists ex_cert on public.certificates;
-create policy ex_cert on public.certificates for insert to authenticated with check (public.is_examiner());
+create policy ex_cert on public.certificates for insert to authenticated with check (public.can('certs') and
+  (session_id is null or exists (select 1 from public.sessions s where s.id = session_id and s.status = 'graded')));
 
 -- ───────────── شاشة الطالب ─────────────
 -- الممتحن يفتح الرابط أو يغلقه، ويحدد كم جهازًا يفتحه في وقت واحد
@@ -192,7 +273,7 @@ alter table public.display_viewers enable row level security;
 drop policy if exists ex_read on public.display_viewers;
 create policy ex_read on public.display_viewers for select to authenticated using (public.is_examiner());
 drop policy if exists ex_del on public.display_viewers;
-create policy ex_del on public.display_viewers for delete to authenticated using (public.is_examiner());
+create policy ex_del on public.display_viewers for delete to authenticated using (public.can('sessions'));
 
 -- الطالب لا يقرأ أي جدول؛ يأخذ بالرمز ما يُعرض عليه فقط (الدرس والمربعات)، بلا اسم ولا درجات،
 -- وبشرط أن يكون الرابط مفتوحًا وأن يكون في العدد المسموح به من الأجهزة
@@ -239,6 +320,223 @@ grant execute on function public.admin_add_examiner(text, text, boolean) to auth
 create or replace function public.my_email() returns text
 language sql stable security definer set search_path = public as $$ select email from auth.users where id = auth.uid() $$;
 grant execute on function public.my_email() to authenticated;
+
+-- ───────────── درجات الدروس: ثلاث خانات لكل درس ─────────────
+-- صف لكل (جلسة، درس، خانة): 1 المختبِر، 2 لجنة ١، 3 لجنة ٢.
+-- كل عضو يكتب صفّه وحده، فإذا حفظ اثنان في الوقت نفسه لا يمحو أحدهما الآخر.
+create table if not exists public.lesson_grades (
+  session_id uuid     not null references public.sessions(id) on delete cascade,
+  lesson     int      not null check (lesson between 1 and 99),
+  slot       smallint not null check (slot between 1 and 3),
+  score      numeric  not null check (score >= 0),
+  by_user    uuid     not null default auth.uid(),
+  updated_at timestamptz not null default now(),
+  primary key (session_id, lesson, slot)
+);
+alter table public.lesson_grades enable row level security;
+
+-- هل المستخدم الحالي هو صاحب هذه الخانة في هذه الجلسة، وله صلاحية الدرجات؟
+create or replace function public.can_grade_slot(p_session uuid, p_slot int) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.can('grade') and exists (
+    select 1 from public.sessions s where s.id = p_session and auth.uid() =
+      case p_slot when 1 then coalesce(s.tester_id, s.examiner_id) when 2 then s.c1_id when 3 then s.c2_id end)
+$$;
+
+drop policy if exists lg_read on public.lesson_grades;
+create policy lg_read on public.lesson_grades for select to authenticated using (public.is_examiner());
+drop policy if exists lg_ins on public.lesson_grades;
+create policy lg_ins on public.lesson_grades for insert to authenticated with check (public.can_grade_slot(session_id, slot));
+drop policy if exists lg_upd on public.lesson_grades;
+create policy lg_upd on public.lesson_grades for update to authenticated using (public.can_grade_slot(session_id, slot)) with check (public.can_grade_slot(session_id, slot));
+drop policy if exists lg_del on public.lesson_grades;
+create policy lg_del on public.lesson_grades for delete to authenticated using (public.can_grade_slot(session_id, slot)
+  and exists (select 1 from public.sessions s where s.id = session_id and s.status = 'open'));
+
+-- الدروس الداخلة في الاختبار: المحددة للجلسة، وإلا كل درس له درجة كاملة
+create or replace function public.session_lessons(p_lessons int[], p_max jsonb) returns int[]
+language sql immutable as $$
+  select coalesce(case when p_lessons is not null then (select array_agg(distinct x order by x) from unnest(p_lessons) x)
+    else (select array_agg(k::int order by k::int) from jsonb_each_text(coalesce(p_max, '{}'::jsonb)) e(k, v)
+          where k ~ '^[0-9]+$' and v ~ '^[0-9]+(\.[0-9]+)?$' and v::numeric > 0) end, '{}'::int[])
+$$;
+
+-- قبل الحفظ: الدرجة بين 0 والدرجة الكاملة للدرس، والدرس من دروس الاختبار، ويُسجَّل من حفظها
+create or replace function public.check_lesson_grade() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare mx numeric; inc int[];
+begin
+  new.by_user := auth.uid(); new.updated_at := now();
+  select nullif(lesson_max->>new.lesson::text, '')::numeric into mx from public.settings where id = 1;
+  if mx is null then raise exception 'لم تُحدَّد الدرجة الكاملة للدرس % بعد', new.lesson; end if;
+  if new.score < 0 or new.score > mx then raise exception 'الدرجة يجب أن تكون بين 0 و% (الدرجة الكاملة للدرس)', mx; end if;
+  select lessons into inc from public.sessions where id = new.session_id;
+  if inc is not null and not (new.lesson = any(inc)) then raise exception 'الدرس % ليس من دروس هذا الاختبار', new.lesson; end if;
+  return new;
+end $$;
+drop trigger if exists lesson_grades_check on public.lesson_grades;
+create trigger lesson_grades_check before insert or update on public.lesson_grades for each row execute function public.check_lesson_grade();
+
+-- حساب الشفاهي من درجات الدروس: معدّل الدرس = مجموع الخانات الثلاث ÷ 3، والشفاهي = مجموع المعدّلات
+-- (بلا تقريب قبل الجمع). الخانة الفارغة ليست صفرًا: الدرس الناقص يُذكر ولا تُعتمد النتيجة.
+create or replace function public.compute_oral(p_session uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare s record; mxj jsonb; inc int[]; L int; mx numeric; total numeric := 0; omax numeric := 0;
+        scores jsonb := '{}'::jsonb; missing jsonb := '[]'::jsonb; n int; sm numeric; have int[];
+begin
+  if not public.is_examiner() and coalesce(current_setting('app.grading', true), '') <> '1' then return null; end if;
+  select * into s from public.sessions where id = p_session; if not found then return null; end if;
+  select lesson_max into mxj from public.settings where id = 1;
+  inc := public.session_lessons(s.lessons, mxj);
+  foreach L in array inc loop
+    mx := nullif(mxj->>L::text, '')::numeric;
+    select count(*), coalesce(sum(score), 0), coalesce(array_agg(slot::int), '{}'::int[]) into n, sm, have
+      from public.lesson_grades where session_id = p_session and lesson = L;
+    if mx is null then
+      missing := missing || jsonb_build_array(jsonb_build_object('lesson', L, 'slots', '[]'::jsonb, 'nomax', true));
+    elsif n < 3 then
+      missing := missing || jsonb_build_array(jsonb_build_object('lesson', L, 'slots',
+        (select coalesce(jsonb_agg(x), '[]'::jsonb) from unnest(array[1, 2, 3]) x where not (x = any(have)))));
+    else
+      total := total + sm; omax := omax + mx; scores := scores || jsonb_build_object(L::text, sm / 3);
+    end if;
+  end loop;
+  return jsonb_build_object('lessons', to_jsonb(inc),
+    'complete', jsonb_array_length(missing) = 0 and coalesce(array_length(inc, 1), 0) > 0,
+    'oral', total / 3, 'oral_max', omax, 'scores', scores, 'missing', missing);
+end $$;
+revoke all on function public.compute_oral(uuid) from public, anon;
+grant execute on function public.compute_oral(uuid) to authenticated;
+
+create or replace function public.missing_text(m jsonb) returns text language sql immutable as $$
+  select string_agg('الدرس ' || (x->>'lesson') || case when (x->>'nomax') = 'true' then ' (بلا درجة كاملة)' else ' (' ||
+    (select string_agg(case v::int when 1 then 'المختبِر' when 2 then 'لجنة ١' else 'لجنة ٢' end, '، ') from jsonb_array_elements_text(x->'slots') v) || ')' end, '، ')
+  from jsonb_array_elements(m) x
+$$;
+
+-- إنهاء الاختبار واعتماد النتيجة: يحسبها الخادم من درجات الدروس، ويرفض إن نقصت درجة
+create or replace function public.finalize_session(p_session uuid, p_written numeric) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare s record; c jsonb; wmax numeric;
+begin
+  if not public.can('sessions') then raise exception 'ليس لديك صلاحية إنهاء الاختبار واعتماد النتيجة'; end if;
+  select * into s from public.sessions where id = p_session for update;
+  if not found then raise exception 'الاختبار غير موجود'; end if;
+  if s.status = 'graded' and not (public.is_admin() or s.examiner_id = auth.uid() or coalesce(s.tester_id, s.examiner_id) = auth.uid()) then
+    raise exception 'ليس لديك صلاحية تعديل هذه النتيجة';
+  end if;
+  select written_max into wmax from public.settings where id = 1;
+  if wmax is null then raise exception 'لم تُضبط الدرجة الكاملة للكتابي بعد'; end if;
+  if p_written is null or p_written < 0 or p_written > wmax then raise exception 'درجة الكتابي يجب أن تكون بين 0 و%', wmax; end if;
+  c := public.compute_oral(p_session);
+  if c is null or not (c->>'complete')::boolean then
+    raise exception 'لا تُعتمد النتيجة قبل اكتمال درجات الدروس. ينقص: %', coalesce(public.missing_text(c->'missing'), 'لم تُحدَّد دروس الاختبار');
+  end if;
+  perform set_config('app.grading', '1', true);
+  update public.sessions set written = p_written, oral = (c->>'oral')::numeric, written_max = wmax, oral_max = (c->>'oral_max')::numeric,
+         lesson_scores = c->'scores', status = 'graded', graded_at = now(), graded_by = auth.uid() where id = p_session;
+  perform set_config('app.grading', '', true);
+  insert into public.grade_log (session_id, written, oral, written_max, oral_max)
+    values (p_session, p_written, (c->>'oral')::numeric, wmax, (c->>'oral_max')::numeric);
+  return c || jsonb_build_object('written', p_written, 'written_max', wmax);
+end $$;
+revoke all on function public.finalize_session(uuid, numeric) from public, anon;
+grant execute on function public.finalize_session(uuid, numeric) to authenticated;
+
+-- بعد اعتماد النتيجة: إن عُدّلت درجة درس يُعاد حساب الشفاهي والمجموع تلقائيًا
+create or replace function public.after_lesson_grade() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare sid uuid := coalesce(new.session_id, old.session_id); c jsonb;
+begin
+  if exists (select 1 from public.sessions where id = sid and status = 'graded') then
+    perform set_config('app.grading', '1', true);
+    c := public.compute_oral(sid);
+    if (c->>'complete')::boolean then
+      update public.sessions set oral = (c->>'oral')::numeric, oral_max = (c->>'oral_max')::numeric, lesson_scores = c->'scores' where id = sid;
+    end if;
+    perform set_config('app.grading', '', true);
+  end if;
+  return null;
+end $$;
+drop trigger if exists lesson_grades_after on public.lesson_grades;
+create trigger lesson_grades_after after insert or update or delete on public.lesson_grades for each row execute function public.after_lesson_grade();
+
+-- ───────────── حسابات اللجنة (للحساب الرئيسي) ─────────────
+-- كلمة المرور تُحفظ مشفّرة في نظام الدخول ولا تُقرأ ولا تُعرض بعد حفظها
+create or replace function public.admin_create_account(p_email text, p_login text, p_name text, p_password text,
+  p_sessions boolean, p_grade boolean, p_certs boolean) returns uuid
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare uid uuid := gen_random_uuid(); em text := lower(btrim(coalesce(p_email, ''))); c text;
+begin
+  if not public.is_admin() then raise exception 'للحساب الرئيسي فقط'; end if;
+  if coalesce(btrim(p_login), '') = '' then raise exception 'اكتب اسم الدخول'; end if;
+  if em !~ '^[^@[:space:]]+@[^@[:space:]]+$' then raise exception 'اسم الدخول غير صالح'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'كلمة المرور 6 أحرف أو أرقام على الأقل'; end if;
+  if exists (select 1 from auth.users where lower(email) = em) then raise exception 'اسم الدخول مستخدم لحساب آخر'; end if;
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+                          raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', em,
+          extensions.crypt(p_password, extensions.gen_salt('bf')), now(),
+          '{"provider":"email","providers":["email"]}'::jsonb, jsonb_build_object('name', coalesce(p_name, '')), now(), now());
+  -- نظام الدخول يحتاج هذه الحقول نصًا فارغًا لا NULL
+  for c in select column_name from information_schema.columns where table_schema = 'auth' and table_name = 'users'
+           and column_name in ('confirmation_token', 'recovery_token', 'email_change_token_new', 'email_change',
+                               'email_change_token_current', 'phone_change', 'phone_change_token', 'reauthentication_token') loop
+    execute format('update auth.users set %I = coalesce(%I, '''') where id = $1', c, c) using uid;
+  end loop;
+  if exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'identities' and column_name = 'provider_id') then
+    execute 'insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+             values (gen_random_uuid(), $1, $1::text, $2, ''email'', now(), now(), now())'
+      using uid, jsonb_build_object('sub', uid::text, 'email', em, 'email_verified', true, 'phone_verified', false);
+  else
+    execute 'insert into auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+             values ($1::text, $1, $2, ''email'', now(), now(), now())'
+      using uid, jsonb_build_object('sub', uid::text, 'email', em);
+  end if;
+  insert into public.examiners (user_id, display_name, login, is_admin, active, can_sessions, can_grade, can_certs)
+  values (uid, coalesce(nullif(btrim(p_name), ''), btrim(p_login)), btrim(p_login), false, true,
+          coalesce(p_sessions, false), coalesce(p_grade, false), coalesce(p_certs, false));
+  return uid;
+end $$;
+revoke all on function public.admin_create_account(text, text, text, text, boolean, boolean, boolean) from public, anon;
+grant execute on function public.admin_create_account(text, text, text, text, boolean, boolean, boolean) to authenticated;
+
+create or replace function public.admin_set_password(p_user uuid, p_password text) returns void
+language plpgsql volatile security definer set search_path = public, extensions as $$
+begin
+  if not public.is_admin() then raise exception 'للحساب الرئيسي فقط'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'كلمة المرور 6 أحرف أو أرقام على الأقل'; end if;
+  if not exists (select 1 from public.examiners where user_id = p_user) then raise exception 'الحساب غير موجود'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')), updated_at = now() where id = p_user;
+end $$;
+revoke all on function public.admin_set_password(uuid, text) from public, anon;
+grant execute on function public.admin_set_password(uuid, text) to authenticated;
+
+-- الصلاحيات والتفعيل: تسري فورًا لأن الخادم يقرؤها في كل طلب. التعطيل يمنع الدخول أيضًا، ولا يحذف شيئًا.
+create or replace function public.admin_update_account(p_user uuid, p_name text, p_active boolean,
+  p_sessions boolean, p_grade boolean, p_certs boolean) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare t record;
+begin
+  if not public.is_admin() then raise exception 'للحساب الرئيسي فقط'; end if;
+  select * into t from public.examiners where user_id = p_user;
+  if not found then raise exception 'الحساب غير موجود'; end if;
+  if t.is_admin then
+    if not coalesce(p_active, true) then raise exception 'لا يمكن تعطيل الحساب الرئيسي'; end if;
+    update public.examiners set display_name = coalesce(nullif(btrim(p_name), ''), display_name) where user_id = p_user;
+    return;
+  end if;
+  update public.examiners set display_name = coalesce(nullif(btrim(p_name), ''), display_name), active = coalesce(p_active, active),
+         can_sessions = coalesce(p_sessions, false), can_grade = coalesce(p_grade, false), can_certs = coalesce(p_certs, false)
+   where user_id = p_user;
+  update auth.users set banned_until = case when coalesce(p_active, true) then null else now() + interval '100 years' end where id = p_user;
+  if not coalesce(p_active, true) then   -- إنهاء جلسات الدخول المفتوحة
+    if to_regclass('auth.refresh_tokens') is not null then execute 'delete from auth.refresh_tokens where user_id = $1' using p_user::text; end if;
+    if to_regclass('auth.sessions') is not null then execute 'delete from auth.sessions where user_id = $1' using p_user; end if;
+  end if;
+end $$;
+revoke all on function public.admin_update_account(uuid, text, boolean, boolean, boolean, boolean) from public, anon;
+grant execute on function public.admin_update_account(uuid, text, boolean, boolean, boolean, boolean) to authenticated;
 
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users
