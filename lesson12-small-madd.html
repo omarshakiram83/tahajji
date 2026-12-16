@@ -127,7 +127,10 @@ body.inplace #side{position:absolute; left:2.2vw; top:50%; transform:translateY(
 #ttl .sub{font-size:.78em; display:block; white-space:nowrap}
 #ttl .main{white-space:nowrap}
 /* العنوان كاملًا لا يختفي تحت أزرار الصوت والفيديو: يُترك مكانها، والسطر الثاني أصغر قليلًا */
-body.inplace #ttl .sub{font-size:.8em}
+/* العنوان أكبر؛ وقياس السطر الثاني بعرض كلماته (لا بعرض السطر كله) حتى يصغر وحده إن لم يتسع بين اسم الدرس والأزرار */
+body.inplace #ttl{font-size:clamp(18px, min(7.4vh, 6.2vw), 88px)}
+body.inplace #ttl .sub{font-size:.8em; display:table; margin-inline:auto}
+@media (max-aspect-ratio:1/1){ body.inplace #ttl{min-width:0; max-width:100%} body.inplace #ttl .main, body.inplace #ttl .sub{white-space:normal} }
 @media (max-aspect-ratio:1/1){ body.inplace #side{top:.6vh; transform:none}
   body.inplace #lesson{top:.6vh; transform:none} body.inplace #logo{top:.3vh; transform:none} }
 body.inplace #index{gap:.7vh 1.2vw; inset:var(--top-h,7vh) calc(var(--fr) + 1vw) calc(var(--fr) + .4vh) calc(var(--fr) + 1vw); overflow:hidden;
@@ -413,14 +416,14 @@ function fitCards(){
     else { if (ctl.parentNode !== top) top.append(ctl); }
     if (innerWidth > innerHeight) {
       const lg = document.getElementById('logo'), lgW = lg.offsetWidth ? lg.offsetWidth + 0.008 * innerWidth : 0;
-      const pad = Math.max(ls.offsetWidth + lgW, sd.offsetWidth) + gapPx;
+      const sdW = getComputedStyle(sd).display !== 'none' && sd.offsetWidth ? sd.getBoundingClientRect().right - top.getBoundingClientRect().left : 0, pad = Math.max(ls.offsetWidth + lgW, sdW) + gapPx;
       ttl.style.paddingInline = pad + 'px'; ttl.style.paddingTop = '0px';
       ttl.style.fontSize = '';   // a long title shrinks until it fits between the lesson label and the controls
       ttl.style.minWidth = '0'; let avail = top.clientWidth - 2 * pad;
       const wide0 = Math.max(...[...ttl.querySelectorAll('.main, .sub')].map(e => e.getBoundingClientRect().width));
       if (wide0 > avail) {   // not enough room centred on the page: use the whole space between the label and the controls
         const R = ls.offsetWidth + lgW + gapPx, L = (getComputedStyle(sd).display !== 'none' && sd.offsetWidth ? sd.getBoundingClientRect().right - top.getBoundingClientRect().left : 0) + gapPx;
-        ttl.style.paddingRight = R + 'px'; ttl.style.paddingLeft = L + 'px'; avail = top.clientWidth - R - L;
+        ttl.style.paddingRight = R + 'px'; ttl.style.paddingLeft = L + 'px'; avail = ttl.clientWidth - R - L;
       } let fs = parseFloat(getComputedStyle(ttl).fontSize);
       const wide = () => Math.max(...[...ttl.querySelectorAll('.main, .sub')].map(e => e.getBoundingClientRect().width));
       while (wide() > avail && fs > 12) { fs *= 0.95; ttl.style.fontSize = fs + 'px'; }
@@ -466,26 +469,6 @@ function fitCards(){
   window.addEventListener('resize', go);
   if (window.ResizeObserver) new ResizeObserver(go).observe(document.getElementById('top'));
 }
-</script>
-<script>
-/* العنوان كاملًا وبأكبر حجم يتسع: يأخذ المساحة بين «الدرس الثاني عشر» وأزرار الصوت والفيديو، ثم يُصغَّر إن لزم حتى يتسع سطراه */
-(function () {
-  const t = document.getElementById('ttl'), top = document.getElementById('top');
-  if (!t || !top || !document.body.classList.contains('inplace')) return;
-  const wide = c => { const r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect().width; };
-  const fit = () => {
-    if (innerWidth <= innerHeight) { t.style.removeProperty('font-size'); return; }   // الجوال: يبقى كما هو
-    const ls = document.getElementById('lesson'), sd = document.getElementById('side'), T = top.getBoundingClientRect(), R = t.getBoundingClientRect();
-    const padR = ls && ls.textContent ? Math.max(0, R.right - ls.getBoundingClientRect().left) + 16 : 16;
-    const padL = sd ? Math.max(0, sd.getBoundingClientRect().right - R.left) + 16 : 16;
-    t.style.setProperty('padding-inline', '0', 'important'); t.style.setProperty('padding-right', padR + 'px', 'important'); t.style.setProperty('padding-left', padL + 'px', 'important');
-    const room = t.clientWidth - padR - padL;
-    let fs = Math.min(84, innerHeight * 0.075), n = 0; t.style.setProperty('font-size', fs + 'px', 'important');
-    while ([...t.children].some(c => wide(c) > room) && fs > 14 && n++ < 80) { fs -= 1; t.style.setProperty('font-size', fs + 'px', 'important'); }
-  };
-  const later = () => { fit(); setTimeout(fit, 250); setTimeout(fit, 900); };
-  addEventListener('load', later); addEventListener('resize', () => setTimeout(fit, 120)); if (document.fonts) document.fonts.ready.then(later);
-})();
 </script>
 </body>
 </html>
