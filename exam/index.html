@@ -1058,7 +1058,9 @@ function renderLessonBar() {
     const b = document.createElement("button"); b.dataset.file = p.file;
     const n = marks[p.file] ? marks[p.file].size : 0, L = p.lesson.n, have = gradesFor(L), cnt = Object.keys(have).length;
     const old = !gradesNow.length && S && S.lesson_scores ? S.lesson_scores[L] : undefined;   // نتيجة قديمة قبل الخانات الثلاث
-    const chip = cnt === 3 ? '<span class="sc" title="معدّل الدرس">' + esc(fmtN((have[1] + have[2] + have[3]) / 3)) + "</span>"
+    const gpg = gradePage(L) === p.file;
+    b.title = !S || !inExam(L) ? "" : !gpg ? "درجة هذا الدرس تُكتب في آخر صفحة منه" : cnt === 3 ? "معدّل الدرس" : cnt ? cnt + " من 3 خانات محفوظة" : "لم يتم التقييم بعد";
+    const chip = !gpg ? "" : cnt === 3 ? '<span class="sc" title="معدّل الدرس">' + esc(fmtN((have[1] + have[2] + have[3]) / 3)) + "</span>"
                : cnt ? '<span class="pc" title="خانات محفوظة">' + cnt + "/3</span>" : old != null ? '<span class="sc">' + esc(fmtN(old)) + "</span>" : "";
     b.innerHTML = esc(p.label) + (n ? '<span class="n">' + n + "</span>" : "") + chip;
     b.classList.toggle("on", p.file === curPage);
@@ -1095,9 +1097,18 @@ const nameFor = n => { const o = {}; gradesNow.filter(g => +g.lesson === +n && g
 const slotLabel = (s, k, n) => { const nm = n != null && s === S ? nameFor(n)[k] : null; if (nm) return nm; const o = slotOwner(s, k); if (o) return accName(o) || "—"; const by = n != null && s === S ? byFor(n)[k] : null; return by ? accName(by) || "—" : "مفتوحة"; };
 const inExam = n => !!S && window.ExamApi.includedLessons(S, (settings && settings.lesson_max) || {}).includes(+n);
 const setMsg = (cls, t) => { $("lgMsg").className = cls; $("lgMsg").textContent = t; };
+/* الدرس الذي له أكثر من صفحة (مثل الدرس الثالث) له درجة واحدة، تُكتب في آخر صفحة منه فقط */
+const gradePage = n => { const ps = PAGES.filter(p => p.lesson.n === +n); return ps.length ? ps[ps.length - 1].file : null; };
 function renderLessonGrade(fromPoll) {
   if (!S) return;
   const n = curLessonN(), mx = lessonMax(n), L = (PAGES.find(x => x.file === curPage) || {}).lesson || {};
+  const gp = gradePage(n), onGP = !gp || gp === curPage;
+  [1, 2, 3].forEach(k => $("slot" + k).classList.toggle("hidden", !onGP)); $("avgBox").classList.toggle("hidden", !onGP);
+  if (!onGP) {
+    $("lgLabel").textContent = "درجة " + (L.name || "الدرس") + ":"; $("lgSet").classList.add("hidden"); $("bSaveGrade").classList.add("hidden");
+    $("lgMsg").className = ""; $("lgMsg").innerHTML = 'درجة واحدة للدرس كله، تُكتب في صفحة <button type="button" class="btn" id="bGoGP">«' + esc(pageLabel(gp).replace(/^\d+ · /, "")) + "»</button>";
+    $("bGoGP").onclick = () => loadPage(gp); return;
+  }
   const inc = inExam(n), have = gradesFor(n), ed = [1, 2, 3].filter(k => canEdit(k, n));
   $("lgLabel").textContent = "درجة " + (L.name || "الدرس") + (mx != null ? " (من " + fmtN(mx) + ")" : "") + ":";
   const canSet = mx == null && me && me.isAdmin;
@@ -1113,7 +1124,8 @@ function renderLessonGrade(fromPoll) {
   $("bSaveGrade").classList.toggle("hidden", !(ed.length && mx != null && inc));
   const done = [1, 2, 3].every(k => have[k] != null);
   $("avgBox").classList.toggle("wait", !(inc && done));
-  $("lgAvg").textContent = !inc || mx == null ? "—" : done ? fmtN((have[1] + have[2] + have[3]) / 3) : "بانتظار استكمال الدرجات";
+  const none = [1, 2, 3].every(k => have[k] == null);
+  $("lgAvg").textContent = !inc || mx == null ? "—" : done ? fmtN((have[1] + have[2] + have[3]) / 3) : none ? "لم يتم التقييم بعد" : "بانتظار استكمال الدرجات";
   $("avgBox").title = inc && !done ? "ينقص: " + [1, 2, 3].filter(k => have[k] == null).map(k => SLOT_NAMES[k] + " (" + slotLabel(S, k, n) + ")").join("، ") : "";
   if (mx == null) setMsg("bad", canSet ? "" : "لم تُحدَّد الدرجة الكاملة لهذا الدرس بعد — يحددها الحساب الرئيسي");
   else if (!inc) setMsg("bad", "هذا الدرس ليس من دروس هذا الاختبار");
@@ -1342,6 +1354,7 @@ $("bPop").onclick = () => { window.open(screenUrl(), "tahajji-student", "width=1
 
 /* ───── الدرجات ───── */
 function gradeMax() { return { w: settings && settings.written_max != null ? +settings.written_max : null }; }
+const gradesNowFor = (gr, L) => gr.some(g => +g.lesson === +L);
 async function openGrades(sess) {
   const target = sess || S; if (!target) return;
   if (!can("sessions")) { alert("ليست لك صلاحية إنهاء الاختبار واعتماد النتيجة."); return; }
@@ -1359,7 +1372,7 @@ async function openGrades(sess) {
   $("gW").value = target.written != null ? target.written : (st.written != null ? st.written : "");
   $("gO").value = ok ? fmtN(oral) : "—"; $("gWmax").textContent = "من " + fmtN(wm); $("gOmax").textContent = "من " + fmtN(om);
   $("gBreak").textContent = legacy ? "نتيجة سابقة قبل الخانات الثلاث؛ يُعدَّل فيها الكتابي فقط." :
-    c.lessons.map(L => lessonName(L) + ": " + (c.scores[L] != null ? fmtN(c.scores[L]) : "—")).join(" • ");
+    c.lessons.map(L => lessonName(L) + ": " + (c.scores[L] != null ? fmtN(c.scores[L]) : gradesNowFor(gr, L) ? "ناقص" : "لم يتم التقييم بعد")).join(" • ");
   $("gMiss").innerHTML = !legacy && c.missing.length ? "لا تُعتمد النتيجة ولا تصدر الشهادة حتى تكتمل الدرجات. ينقص:<br>" +
     c.missing.map(m => "• " + esc(lessonName(m.lesson)) + ": " + (m.nomax ? "لم تُحدَّد درجته الكاملة" : m.slots.map(k => esc(SLOT_NAMES[k] + " (" + (accName(slotOwner(target, k)) || "مفتوحة") + ")")).join("، "))).join("<br>")
     : !legacy && !c.lessons.length ? "لم تُحدَّد دروس الاختبار ولا درجاتها الكاملة." : legacy && !me.isAdmin ? "تعديل النتائج السابقة للحساب الرئيسي فقط." : "";
