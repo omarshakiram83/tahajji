@@ -878,11 +878,113 @@ end $$;
 drop trigger if exists written_act on public.written_submissions;
 create trigger written_act after delete on public.written_submissions for each row execute function public.act_written();
 
+-- ───────────── حساب رئيسي ثانٍ مطابق للمالك، والاسم الثلاثي عند الدخول ─────────────
+-- المالك (الحساب الأول) وحده يمنح «الحساب الرئيسي» لحساب آخر أو ينزعه. الحساب الرئيسي الثاني له كل شيء
+-- (الإعدادات والإدارة)، لكنه لا يغيّر المالك ولا يحذفه ولا يغيّر كلمة مروره، ولا يمنح أحدًا صلاحية رئيسية.
+alter table public.examiners       add column if not exists is_owner  boolean not null default false;
+alter table public.account_sessions add column if not exists full_name text;   -- الاسم الثلاثي لمن دخل في هذه المرة
+alter table public.lesson_grades    add column if not exists by_name   text;   -- الاسم الثلاثي لمن كتب الدرجة
+
+create or replace function public.is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.examiners where user_id = auth.uid() and is_owner and is_admin and active)
+$$;
+grant execute on function public.is_owner() to authenticated;
+
+create or replace function public.guard_examiners() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.db_owner_context() then return coalesce(new, old); end if;
+  if tg_op = 'DELETE' then
+    if old.is_owner or (old.is_admin and not public.is_owner()) then raise exception 'لا يُحذف الحساب الرئيسي'; end if;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.is_owner then raise exception 'غير مسموح'; end if;
+    if new.is_admin and not public.is_owner() then raise exception 'الحساب الرئيسي يمنحه المالك فقط'; end if;
+    return new;
+  end if;
+  if new.is_owner is distinct from old.is_owner then raise exception 'غير مسموح'; end if;
+  if new.is_admin is distinct from old.is_admin and not public.is_owner() then raise exception 'الحساب الرئيسي يمنحه المالك فقط'; end if;
+  if old.is_admin and old.user_id <> auth.uid() and not public.is_owner()
+     and (new.active, new.login, new.can_sessions, new.grade_slots, new.can_certs, new.exam_only)
+         is distinct from (old.active, old.login, old.can_sessions, old.grade_slots, old.can_certs, old.exam_only) then
+    raise exception 'لا يُعدَّل حساب رئيسي آخر إلا من المالك';
+  end if;
+  return new;
+end $$;
+drop trigger if exists examiners_guard on public.examiners;
+create trigger examiners_guard before insert or update or delete on public.examiners for each row execute function public.guard_examiners();
+
+create or replace function public.admin_set_admin(p_user uuid, p_on boolean) returns void
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not public.is_owner() then raise exception 'يمنح الحساب الرئيسي المالكُ فقط'; end if;
+  if p_user = auth.uid() then raise exception 'لا يمكن تغيير حسابك أنت'; end if;
+  update public.examiners set is_admin = coalesce(p_on, false), active = case when p_on then true else active end
+   where user_id = p_user and not is_owner;
+  if not found then raise exception 'الحساب غير موجود'; end if;
+  if p_on then update auth.users set banned_until = null where id = p_user; end if;
+  perform public.log_act(case when p_on then 'admin_grant' else 'admin_revoke' end, null,
+    jsonb_build_object('target', p_user, 'name', (select display_name from public.examiners where user_id = p_user)));
+end $$;
+revoke all on function public.admin_set_admin(uuid, boolean) from public, anon;
+grant execute on function public.admin_set_admin(uuid, boolean) to authenticated;
+
+-- كلمة مرور حساب رئيسي لا يغيّرها إلا المالك (أو صاحبها)
+create or replace function public.admin_set_password(p_user uuid, p_password text) returns void
+language plpgsql volatile security definer set search_path = public, extensions as $$
+begin
+  if not public.is_admin() then raise exception 'للحساب الرئيسي فقط'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'كلمة المرور 6 أحرف أو أرقام على الأقل'; end if;
+  if not exists (select 1 from public.examiners where user_id = p_user) then raise exception 'الحساب غير موجود'; end if;
+  if p_user <> auth.uid() and not public.is_owner() and exists (select 1 from public.examiners where user_id = p_user and is_admin) then
+    raise exception 'كلمة مرور الحساب الرئيسي يغيّرها المالك فقط';
+  end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')), updated_at = now() where id = p_user;
+  insert into public.activity_log (user_id, action, details)
+  values (auth.uid(), 'password_reset', jsonb_build_object('target', p_user, 'name', (select display_name from public.examiners where user_id = p_user)));
+end $$;
+
+-- الاسم الثلاثي لهذه المرة من الدخول
+create or replace function public.presence_name(p_id uuid, p_name text) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare n text := left(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 80);
+begin
+  if not public.is_examiner() then return; end if;
+  if array_length(regexp_split_to_array(n, ' '), 1) < 3 then raise exception 'اكتب الاسم الثلاثي'; end if;
+  update public.account_sessions set full_name = n where id = p_id and user_id = auth.uid();
+  perform public.log_act('full_name', null, jsonb_build_object('name', n));
+end $$;
+revoke all on function public.presence_name(uuid, text) from public, anon;
+grant execute on function public.presence_name(uuid, text) to authenticated;
+
+-- تُحفظ مع كل درجة الاسم الثلاثي لمن كتبها (من الجهاز، أو من آخر دخول له)
+create or replace function public.check_lesson_grade() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare mx numeric; inc int[];
+begin
+  new.by_user := auth.uid(); new.updated_at := now();
+  new.by_name := nullif(left(btrim(coalesce(new.by_name, '')), 80), '');
+  if new.by_name is null then
+    select full_name into new.by_name from public.account_sessions
+     where user_id = auth.uid() and full_name is not null order by last_seen desc limit 1;
+  end if;
+  select nullif(lesson_max->>new.lesson::text, '')::numeric into mx from public.settings where id = 1;
+  if mx is null then raise exception 'لم تُحدَّد الدرجة الكاملة للدرس % بعد', new.lesson; end if;
+  if new.score < 0 or new.score > mx then raise exception 'الدرجة يجب أن تكون بين 0 و% (الدرجة الكاملة للدرس)', mx; end if;
+  select lessons into inc from public.sessions where id = new.session_id;
+  if inc is not null and not (new.lesson = any(inc)) then raise exception 'الدرس % ليس من دروس هذا الاختبار', new.lesson; end if;
+  return new;
+end $$;
+
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users
 insert into public.examiners (user_id, display_name, is_admin)
 select id, 'المدير', true from auth.users where lower(email) = lower('ADMIN_EMAIL_HERE')
 on conflict (user_id) do update set is_admin = true;
+-- الحساب الأول هو المالك: وحده يمنح «الحساب الرئيسي» لغيره
+update public.examiners set is_owner = true where user_id = (select id from auth.users where lower(email) = lower('ADMIN_EMAIL_HERE'));
 
 -- تحديث ذاكرة الخادم ليعرف الدوال والجداول الجديدة فورًا
 notify pgrst, 'reload schema';

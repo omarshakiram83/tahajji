@@ -527,6 +527,14 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 </div></div>
 
 <!-- تعيين المختبِر واللجنة (للحساب الرئيسي) -->
+<div class="modal hidden" id="mName"><div class="box" style="max-width:520px">
+  <h2>اكتب اسمك الثلاثي</h2>
+  <p class="muted">يُحفظ اسمك مع كل درجة تكتبها في هذا الدخول، حتى يُعرف من كان في اللجنة عند الرجوع إلى الاختبار لاحقًا.</p>
+  <form id="fName" autocomplete="off"><input id="fnInput" placeholder="مثال: فاطمة علي حسن" style="width:100%;font-size:19px;padding:12px" maxlength="80">
+  <div class="err-msg" id="fnErr"></div>
+  <div class="row" style="margin-top:10px"><button class="btn solid big" type="submit">متابعة</button></div></form>
+</div></div>
+
 <div class="modal hidden" id="mJoin"><div class="box" style="text-align:center">
   <h2>🔔 بدأ اختبار الآن</h2>
   <p id="joinText" style="font-size:19px;line-height:1.8"></p>
@@ -674,7 +682,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=bf014ab2"></script>
+<script src="api.js?v=4612b430"></script>
 <script src="frame.js?v=5cbed8d9"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -751,7 +759,7 @@ const curView = () => VIEWS_ALL.find(v => !$(v).classList.contains("hidden"));
 function permSummary(m) { if (!m) return ""; if (m.isAdmin) return "الحساب الرئيسي"; const t = [m.can.sessions && "إدارة الجلسات", m.slots.length && "يكتب في: " + slotsText(m.slots), m.can.certs && "الشهادات"].filter(Boolean); return t.length ? t.join("، ") : "عرض فقط"; }
 /* تغيّرت صلاحيات الحساب وهو مفتوح: يُعاد رسم ما يراه فورًا */
 function applyPerms() {
-  $("meName").textContent = (me.name || me.email) + " • " + permSummary(me);
+  showMeName();
   const v = curView();
   if (S && !$("vExam").classList.contains("hidden")) { applyExamPerms(); return; }
   if ((v === "vAdmin" || v === "vSettings") && !me.isAdmin) { show("vStart"); onPick(); return; }
@@ -819,9 +827,10 @@ async function boot() {
   await afterLogin();
 }
 async function afterLogin() {
-  $("meName").textContent = (me.name || me.email) + " • " + permSummary(me);
+  showMeName();
   if (!me.isExaminer) return show("vNoAccess");
-  presence();
+  await presence();
+  await askFullName();
   await loadBasics();
   const last = (() => { try { return JSON.parse(localStorage.getItem("exam-last") || "null"); } catch (e) { return null; } })();
   show("vStart");
@@ -853,6 +862,28 @@ $("fLogin").addEventListener("submit", async e => {
   catch (err) { $("lErr").textContent = /invalid/i.test(err.message) ? "اسم الدخول أو كلمة المرور غير صحيحة" : err.message; }
 });
 $("bDemo").onclick = async () => { try { me = await api.signIn("admin@test", "test"); await afterLogin(); } catch (e) { $("lErr").textContent = e.message; } };
+/* الاسم الثلاثي لمن دخل: يُطلب بعد اسم الدخول وكلمة المرور، ويُحفظ مع كل درجة يكتبها */
+const FNKEY = "exam-fullname";
+let fullName = ""; try { fullName = sessionStorage.getItem(FNKEY) || ""; } catch (e) {}
+const cleanName = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 80);
+function showMeName() { $("meName").textContent = (me.name || me.email) + (fullName && fullName !== me.name ? " — " + fullName : "") + " • " + permSummary(me); }
+function askFullName(force) {
+  if (!force && (window.__noFullName || (navigator.webdriver && window.ExamApi.mock && !window.__askName))) return Promise.resolve();   // الاختبارات الآلية القديمة
+  if (fullName && !force) { showMeName(); if (presenceId) api.presenceName(presenceId, fullName).catch(() => {}); return Promise.resolve(); }
+  let last = ""; try { last = localStorage.getItem("exam-fullname-last-" + me.id) || ""; } catch (e) {}
+  $("fnInput").value = fullName || last; $("fnErr").textContent = ""; $("mName").classList.remove("hidden"); setTimeout(() => $("fnInput").focus(), 50);
+  return new Promise(res => {
+    $("fName").onsubmit = async e => {
+      e.preventDefault(); const n = cleanName($("fnInput").value);
+      if (n.split(" ").length < 3) { $("fnErr").textContent = "اكتب الاسم الثلاثي: الاسم واسم الأب واسم الجد."; return; }
+      try { if (presenceId) await api.presenceName(presenceId, n); } catch (err) { $("fnErr").textContent = err.message; return; }
+      fullName = n; try { sessionStorage.setItem(FNKEY, n); localStorage.setItem("exam-fullname-last-" + me.id, n); } catch (err) {}
+      $("mName").classList.add("hidden"); showMeName(); res();
+    };
+  });
+}
+$("meName").title = "اضغط لتغيير اسمك الثلاثي"; $("meName").style.cursor = "pointer";
+$("meName").onclick = () => { if (me && me.isExaminer && !window.__noFullName) askFullName(true); };
 /* جلسة الدخول: تُعلم الحساب الرئيسي أن هذا الحساب داخل الآن، ومنذ متى */
 const PKEY = "exam-presence";
 const deviceName = () => { const u = navigator.userAgent; const dev = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome).*Mobile/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "آيباد" : /iPhone/.test(u) ? "آيفون" : /Android/.test(u) ? "أندرويد" : /Windows/.test(u) ? "ويندوز" : /Mac/.test(u) ? "ماك" : /Linux/.test(u) ? "لينكس" : "جهاز";
@@ -865,6 +896,7 @@ async function presence() {
     if (presenceId && await api.presenceTouch(presenceId)) return;
     presenceId = await api.presenceStart(deviceName());
     try { if (presenceId) sessionStorage.setItem(PKEY, presenceId); } catch (e) {}
+    if (presenceId && fullName) api.presenceName(presenceId, fullName).catch(() => {});
   } catch (e) {}
 }
 setInterval(presence, 20000);
@@ -872,7 +904,7 @@ $("bOut").onclick = async () => {
   if ((pending || failed.length) && !confirm("بعض التغييرات لم تُحفظ بعد. هل تريد الخروج؟")) return;
   pending = 0; failed = []; S = null; me = null;
   try { if (presenceId) await api.presenceEnd(presenceId); } catch (e) {}
-  try { sessionStorage.removeItem(PKEY); } catch (e) {}
+  try { sessionStorage.removeItem(PKEY); sessionStorage.removeItem(FNKEY); } catch (e) {}
   try { await api.signOut(); } catch (e) {}
   location.replace(location.pathname + (window.ExamApi.mock ? "?mock=1" : ""));   // صفحة الدخول (اسم الدخول وكلمة المرور)
 };
@@ -1050,7 +1082,8 @@ const lessonMax = n => { const m = settings && settings.lesson_max ? settings.le
 function curLessonN() { const p = PAGES.find(x => x.file === curPage); return p ? p.lesson.n : null; }
 function gradesFor(n) { const o = {}; gradesNow.filter(g => +g.lesson === +n).forEach(g => o[g.slot] = +g.score); return o; }
 function byFor(n) { const o = {}; gradesNow.filter(g => +g.lesson === +n).forEach(g => o[g.slot] = g.by_user); return o; }
-const slotLabel = (s, k, n) => { const o = slotOwner(s, k); if (o) return accName(o) || "—"; const by = n != null && s === S ? byFor(n)[k] : null; return by ? accName(by) || "—" : "مفتوحة"; };
+const nameFor = n => { const o = {}; gradesNow.filter(g => +g.lesson === +n && g.by_name).forEach(g => o[g.slot] = g.by_name); return o; };
+const slotLabel = (s, k, n) => { const nm = n != null && s === S ? nameFor(n)[k] : null; if (nm) return nm; const o = slotOwner(s, k); if (o) return accName(o) || "—"; const by = n != null && s === S ? byFor(n)[k] : null; return by ? accName(by) || "—" : "مفتوحة"; };
 const inExam = n => !!S && window.ExamApi.includedLessons(S, (settings && settings.lesson_max) || {}).includes(+n);
 const setMsg = (cls, t) => { $("lgMsg").className = cls; $("lgMsg").textContent = t; };
 function renderLessonGrade(fromPoll) {
@@ -1091,7 +1124,7 @@ async function saveMyGrade() {
   $("bSaveGrade").disabled = true; setMsg("", "جارٍ الحفظ…");
   try {
     for (const [k, v] of list) {
-      await api.saveLessonGrade(S.id, n, k, v);
+      await api.saveLessonGrade(S.id, n, k, v, fullName || null);
       gradesNow = gradesNow.filter(g => !(+g.lesson === n && g.slot === k));
       if (v !== null) gradesNow.push({ lesson: n, slot: k, score: v, by_user: me.id });
       dirty[n + ":" + k] = false;
@@ -1582,6 +1615,8 @@ $("bRpCsv").onclick = async () => {
     const co = $("rpCohort").value || "*", rw = $("rpRiwaya").value;
     const studs = allStudents.filter(s => co === "*" || (s.cohort || "") === co);
     const Ls = (window.TAHAJJI_LESSONS || []).filter(L => lessonMax(L.n) != null);
+    const nBy = {}; grades.forEach(g => { if (!g.by_name) return; const m = (nBy[g.session_id] = nBy[g.session_id] || { 1: [], 2: [], 3: [] }); if (!m[g.slot].includes(g.by_name)) m[g.slot].push(g.by_name); });
+    const who = (x, k, id) => { const m = nBy[x.id]; return m && m[k].length ? m[k].join("، ") : accName(id); };
     const gBy = {}; grades.forEach(g => { ((gBy[g.session_id] = gBy[g.session_id] || {})[g.lesson] = gBy[g.session_id][g.lesson] || {})[g.slot] = +g.score; });
     const cBy = {}; certs.forEach(c => { if (c.session_id && (!cBy[c.session_id] || c.number > cBy[c.session_id].number)) cBy[c.session_id] = c; });
     const tm = x => x.graded_at || x.updated_at || x.started_at || "";
@@ -1606,12 +1641,16 @@ $("bRpCsv").onclick = async () => {
         .concat(Ls.map(L => x ? r2(avgOf(x, L.n)) : null),
           [done ? r2(+x.oral) : null, done ? r2(+x.oral_max) : null, done ? r2(+x.written) : null, done ? r2(+x.written_max) : null, r2(tot), r2(mx),
            done && mx ? Math.round(tot / mx * 1000) / 10 : null, c && c.data ? c.data.grade || "" : "", c ? c.number : null, done ? fmtDate(x.graded_at) : "",
-           x ? accName(x.tester_id || x.examiner_id) : "", x ? accName(x.c1_id) : "", x ? accName(x.c2_id) : ""]));
+           x ? who(x, 1, x.tester_id || x.examiner_id) : "", x ? who(x, 2, x.c1_id) : "", x ? who(x, 3, x.c2_id) : ""]));
       sheet2.push([i + 1, r.st.name, x ? rwName(x.riwaya_id) : ""].concat(...Ls.map(L => { const h = x ? (gBy[x.id] || {})[L.n] || {} : {}; return [h[1], h[2], h[3]].map(v => v == null ? null : r2(v)).concat([x ? r2(avgOf(x, L.n)) : null]); })));
     });
     const w1 = [5, 26, 14, 16, 10].concat(Ls.map(() => 11), [9, 6, 9, 6, 10, 6, 12, 11, 10, 18, 16, 16, 16]);
     const w2 = [5, 26, 16].concat(...Ls.map(() => [10, 10, 10, 11]));
-    const blob = ExamXlsx.build([{ name: "النتائج", rows: sheet1, widths: w1 }, { name: "درجات الخانات", rows: sheet2, widths: w2 }]);
+    // ورقة ثالثة: كل درجة ومن كتبها (الاسم الثلاثي والحساب) ومتى
+    const sheet3 = [["#", "الطالب", "الرواية", "الدرس", "الخانة", "الدرجة", "الاسم الثلاثي لمن كتبها", "الحساب", "الوقت"]];
+    rows.filter(r => r.x).forEach(r => grades.filter(g => g.session_id === r.x.id).sort((a, b) => a.lesson - b.lesson || a.slot - b.slot)
+      .forEach(g => sheet3.push([sheet3.length, r.st.name, rwName(r.x.riwaya_id), lessonName(g.lesson), SLOT_NAMES[g.slot], r2(+g.score), g.by_name || "", accName(g.by_user) || "", g.updated_at ? dayClock(g.updated_at) : ""])));
+    const blob = ExamXlsx.build([{ name: "النتائج", rows: sheet1, widths: w1 }, { name: "درجات الخانات", rows: sheet2, widths: w2 }, { name: "من كتب الدرجات", rows: sheet3, widths: [5, 26, 16, 22, 10, 8, 26, 18, 20] }]);
     downloadBlob(blob, "نتائج " + (co === "*" ? "كل الدفعات" : (co || "بلا دفعة")) + (rw ? " - " + rwName(rw) : "") + ".xlsx");
   } catch (e) { alert("تعذّر تجهيز الملف: " + e.message); }
   finally { btn.disabled = false; btn.textContent = old; }
@@ -1817,7 +1856,8 @@ $("bSettings").onclick = () => { show("vSettings"); renderSettings(); };
 const permBoxes = a => '<label><input type="checkbox" data-p="sessions"' + (a.can_sessions ? " checked" : "") + "> إدارة جلسات الاختبار</label>" +
   '<span style="font-weight:700">يكتب في خانة:</span>' + [1, 2, 3].map(k => '<label><input type="checkbox" data-slot="' + k + '"' + (sl(a).includes(k) ? " checked" : "") + "> " + SLOT_NAMES[k] + "</label>").join("") +
   '<label><input type="checkbox" data-p="certs"' + (a.can_certs ? " checked" : "") + "> إصدار الشهادات</label>" +
-  '<label style="color:#b42318"><input type="checkbox" data-x="examOnly"' + (a.exam_only ? " checked" : "") + "> 🔒 الاختبار فقط (لا يفتح باقي التبويبات)</label>";
+  '<label style="color:#b42318"><input type="checkbox" data-x="examOnly"' + (a.exam_only ? " checked" : "") + "> 🔒 الاختبار فقط (لا يفتح باقي التبويبات)</label>" +
+  (me && me.isOwner ? '<label style="color:#8a5a00;font-weight:700"><input type="checkbox" data-x="admin"> 👑 حساب رئيسي مثل حسابي (الإعدادات والإدارة وكل الصلاحيات)</label>' : "");
 async function renderSettings() {
   $("accErr").textContent = "";
   try { accounts = await api.listExaminers(); } catch (e) { $("accErr").textContent = e.message; return; }
@@ -1826,7 +1866,7 @@ async function renderSettings() {
     const d = document.createElement("div"); d.className = "item acc";
     const off = a.active === false, perms = [a.can_sessions && "إدارة الجلسات", sl(a).length && "يكتب في: " + slotsText(sl(a)), a.can_certs && "الشهادات", a.exam_only && "🔒 الاختبار فقط"].filter(Boolean);
     const g = document.createElement("div"); g.className = "grow";
-    g.innerHTML = "<b>" + esc(a.display_name || a.login || "") + "</b> " + (a.is_admin ? '<span class="tag main">الحساب الرئيسي</span>' : off ? '<span class="tag off">معطّل</span>' : '<span class="tag graded">مفعّل</span>') +
+    g.innerHTML = "<b>" + esc(a.display_name || a.login || "") + "</b> " + (a.is_owner ? '<span class="tag main">الحساب الرئيسي (المالك)</span>' : a.is_admin ? '<span class="tag main">👑 حساب رئيسي</span>' : off ? '<span class="tag off">معطّل</span>' : '<span class="tag graded">مفعّل</span>') +
       '<div class="muted">اسم الدخول: ' + esc(a.login || "—") + (a.is_admin ? " • كل الصلاحيات" : " • " + (perms.length ? perms.join("، ") : "عرض فقط")) + "</div>" +
       '<div class="muted" style="font-size:13px" data-last="' + esc(a.user_id) + '"></div>' +
       (a.is_admin ? "" : '<div class="perms">' + permBoxes(a) + "</div>");
@@ -1836,7 +1876,11 @@ async function renderSettings() {
       const mk = (t, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + cls; b.textContent = t; b.onclick = fn; bar.appendChild(b); return b; };
       const perm = () => { const o = { slots: [] }; g.querySelectorAll("input[data-p]").forEach(i => o[i.dataset.p] = i.checked); g.querySelectorAll("input[data-slot]:checked").forEach(i => o.slots.push(+i.dataset.slot)); return o; };
       const run = async (b, fn, done) => { b.disabled = true; $("accErr").textContent = ""; try { await fn(); if (done) alert(done); await renderSettings(); } catch (e) { $("accErr").textContent = (a.display_name || a.login) + ": " + e.message; b.disabled = false; } };
-      const bs = mk("حفظ الصلاحيات", "solid", () => run(bs, async () => { await api.updateAccount(a.user_id, null, !off, perm()); const x = g.querySelector('input[data-x="examOnly"]').checked; if (x !== !!a.exam_only) await api.setExamOnly(a.user_id, x); }));
+      const bs = mk("حفظ الصلاحيات", "solid", () => {
+        const ad = g.querySelector('input[data-x="admin"]');
+        if (ad && ad.checked && !confirm("جعل «" + (a.display_name || a.login) + "» حسابًا رئيسيًا مثل حسابك؟\nيرى الإعدادات والإدارة وكل الصلاحيات، وينشئ الحسابات ويعدّلها. لا يستطيع تغيير حسابك أنت.")) return;
+        run(bs, async () => { await api.updateAccount(a.user_id, null, !off, perm()); const x = g.querySelector('input[data-x="examOnly"]').checked; if (x !== !!a.exam_only) await api.setExamOnly(a.user_id, x); if (ad && ad.checked) await api.setAdmin(a.user_id, true); });
+      });
       mk("سجل الدخول والنشاط", "", () => openHistory(a.user_id));
       const bp = mk("كلمة مرور جديدة", "", () => {
         const pw = prompt("كلمة المرور الجديدة لـ " + (a.display_name || a.login) + " (6 على الأقل):"); if (pw == null) return;
@@ -1849,7 +1893,20 @@ async function renderSettings() {
       });
       d.appendChild(bar);
     }
-    if (a.is_admin) { const bar = document.createElement("div"); bar.className = "row"; bar.style.cssText = "margin:0;flex:0 0 auto"; const h = document.createElement("button"); h.type = "button"; h.className = "btn"; h.textContent = "سجل الدخول والنشاط"; h.onclick = () => openHistory(a.user_id); bar.appendChild(h); d.appendChild(bar); }
+    if (a.is_admin) {
+      const bar = document.createElement("div"); bar.className = "row"; bar.style.cssText = "margin:0;flex:0 0 auto";
+      const mk = (t, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + cls; b.textContent = t; b.onclick = fn; bar.appendChild(b); return b; };
+      mk("سجل الدخول والنشاط", "", () => openHistory(a.user_id));
+      const mine = a.user_id === me.id;
+      if (me.isOwner || mine) { const bp = mk(mine ? "تغيير كلمة مروري" : "كلمة مرور جديدة", "", async () => {
+        const pw = prompt("كلمة المرور الجديدة لـ " + (a.display_name || a.login) + " (6 على الأقل):"); if (pw == null) return;
+        if (pw.length < 6) { $("accErr").textContent = "كلمة المرور 6 أحرف أو أرقام على الأقل"; return; }
+        bp.disabled = true; try { await api.setPassword(a.user_id, pw); alert("حُفظت كلمة المرور الجديدة."); } catch (e) { $("accErr").textContent = e.message; } bp.disabled = false; }); }
+      if (me.isOwner && !a.is_owner) { const br = mk("إلغاء الحساب الرئيسي", "red", async () => {
+        if (!confirm("إلغاء الصلاحيات الرئيسية عن «" + (a.display_name || a.login) + "»؟ يبقى حسابه، ويصير «عرض فقط» حتى تعطيه صلاحيات من جديد.")) return;
+        br.disabled = true; try { await api.setAdmin(a.user_id, false); await renderSettings(); } catch (e) { $("accErr").textContent = e.message; br.disabled = false; } }); }
+      d.appendChild(bar);
+    }
     box.appendChild(d);
   });
   renderOnline();
@@ -2109,7 +2166,7 @@ async function renderOnline() {
   box.innerHTML = on.length ? "" : '<span class="muted">لا أحد داخل المنصة الآن.</span>';
   on.forEach(p => {
     const d = document.createElement("div"); d.className = "item";
-    d.innerHTML = '<div class="grow"><span class="live"></span><b>' + esc(accName(p.user_id) || "؟") + '</b> <span class="tag on">داخل الآن</span><div class="muted">منذ ' + esc(clock(p.started_at)) + " • المدة: " + esc(fmtDur(pEnd(p) - Date.parse(p.started_at))) + (p.device ? " • " + esc(p.device) : "") + "</div></div>";
+    d.innerHTML = '<div class="grow"><span class="live"></span><b>' + esc(accName(p.user_id) || "؟") + "</b>" + (p.full_name ? " — " + esc(p.full_name) : "") + ' <span class="tag on">داخل الآن</span><div class="muted">منذ ' + esc(clock(p.started_at)) + " • المدة: " + esc(fmtDur(pEnd(p) - Date.parse(p.started_at))) + (p.device ? " • " + esc(p.device) : "") + "</div></div>";
     const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "ما فعله حتى الآن"; b.onclick = () => openHistory(p.user_id, p.id); d.appendChild(b);
     box.appendChild(d);
   });
@@ -2150,6 +2207,9 @@ function actText(a) {
     case "account_disable": return "عطّل حساب " + (x.name || accName(x.target));
     case "account_enable": return "فعّل حساب " + (x.name || accName(x.target));
     case "password_reset": return "غيّر كلمة مرور " + (x.name || accName(x.target));
+    case "admin_grant": return "جعل حساب " + (x.name || accName(x.target)) + " حسابًا رئيسيًا";
+    case "admin_revoke": return "ألغى الحساب الرئيسي عن " + (x.name || accName(x.target));
+    case "full_name": return "كتب اسمه الثلاثي: " + (x.name || "");
     default: return a.action;
   }
 }
@@ -2170,7 +2230,7 @@ async function openHistory(userId, openId) {
   for (const p of ps) {
     const d = document.createElement("div"); d.className = "sess";
     const on = isOnline(p);
-    d.innerHTML = '<div class="row" style="margin:0;align-items:center;justify-content:space-between"><div><b>' + (on ? '<span class="live"></span>' : "") + esc(dayClock(p.started_at)) + "</b>" +
+    d.innerHTML = '<div class="row" style="margin:0;align-items:center;justify-content:space-between"><div><b>' + (on ? '<span class="live"></span>' : "") + esc(dayClock(p.started_at)) + "</b>" + (p.full_name ? " — " + esc(p.full_name) : "") +
       '<div class="muted">' + (on ? "داخل الآن" : "خرج " + esc(clock(p.ended_at || p.last_seen)) + (p.ended_at ? "" : " (أُغلقت الصفحة)")) + " • المدة: " + esc(fmtDur(pEnd(p) - Date.parse(p.started_at))) + (p.device ? " • " + esc(p.device) : "") + "</div></div></div>";
     const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "التقرير"; d.querySelector(".row").appendChild(b);
     const ul = document.createElement("ul"); ul.className = "acts hidden"; d.appendChild(ul);
