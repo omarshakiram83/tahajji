@@ -67,7 +67,11 @@
         if (r.error && /banned/i.test(r.error.message)) throw new Error("هذا الحساب معطّل. راجع الحساب الرئيسي.");
         ok(r); return this.me();
       },
-      async signOut() { await sb.auth.signOut(); },
+      /* الخروج يمسح الدخول من هذا الجهاز دائمًا، ولو لم يردّ الخادم */
+      async signOut() {
+        try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
+        try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k) || k.startsWith("supabase.auth")).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+      },
       async listStudents() { return ok(await sb.from("students").select("*").order("created_at")); },
       async addStudents(names, cohort) { return ok(await sb.from("students").insert(names.map(name => ({ name, cohort: cohort || "" }))).select()); },
       async updateStudent(id, patch) { ok(await sb.from("students").update(patch).eq("id", id)); },

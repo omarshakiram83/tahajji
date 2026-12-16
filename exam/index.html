@@ -546,7 +546,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=a77db33f"></script>
+<script src="api.js?v=34771eb8"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=6bff0244"></script>
 <script src="../lessons.js?v=9e08f266"></script>
@@ -688,7 +688,12 @@ $("fLogin").addEventListener("submit", async e => {
   catch (err) { $("lErr").textContent = /invalid/i.test(err.message) ? "اسم الدخول أو كلمة المرور غير صحيحة" : err.message; }
 });
 $("bDemo").onclick = async () => { try { me = await api.signIn("admin@test", "test"); await afterLogin(); } catch (e) { $("lErr").textContent = e.message; } };
-$("bOut").onclick = async () => { await api.signOut(); me = null; location.reload(); };
+$("bOut").onclick = async () => {
+  if ((pending || failed.length) && !confirm("بعض التغييرات لم تُحفظ بعد. هل تريد الخروج؟")) return;
+  pending = 0; failed = []; S = null; me = null;
+  try { await api.signOut(); } catch (e) {}
+  location.replace(location.pathname + (window.ExamApi.mock ? "?mock=1" : ""));   // صفحة الدخول (اسم الدخول وكلمة المرور)
+};
 $("bHome").onclick = () => { show("vStart"); onPick(); };
 $("bRecords").onclick = () => { show("vRecords"); renderRecords(); };
 $("bWritten").onclick = () => { show("vWritten"); renderWritten(); };
