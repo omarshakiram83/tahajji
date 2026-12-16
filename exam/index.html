@@ -674,7 +674,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=72c31c1f"></script>
+<script src="api.js?v=bf014ab2"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -736,10 +736,12 @@ addEventListener("beforeunload", e => { if (pending || failed.length) { e.preven
 /* ───── التنقل بين الشاشات ───── */
 const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 function show(v) {
+  if (me && me.examOnly && !["vStart", "vLogin", "vNoAccess", "vSetup"].includes(v)) v = "vStart";   // حساب «الاختبار فقط»
   VIEWS.forEach(x => $(x).classList.toggle("hidden", x !== v));
   $("vExam").classList.add("hidden");
   const inApp = me && me.isExaminer;
-  ["bHome", "bWritten", "bWX", "bRecords", "bReports", "bCerts", "bOut"].forEach(b => $(b).classList.toggle("hidden", !inApp && b !== "bOut"));
+  const lock = !!(me && me.examOnly);
+  ["bHome", "bWritten", "bWX", "bRecords", "bReports", "bCerts", "bOut"].forEach(b => $(b).classList.toggle("hidden", (!inApp && b !== "bOut") || (lock && !["bHome", "bOut"].includes(b))));
   $("bOut").classList.toggle("hidden", !me);
   $("bAdmin").classList.toggle("hidden", !(me && me.isAdmin));
   $("bSettings").classList.toggle("hidden", !(me && me.isAdmin));
@@ -757,7 +759,7 @@ function applyPerms() {
   if (v === "vStart") onPick(); else if (v === "vWritten") renderWritten(); else if (v === "vRecords") renderRecords(); else if (v === "vCerts") renderCerts();
 }
 /* فحص الحساب كل بضع ثوانٍ: إن عُطّل يتوقف فورًا، وإن تغيّرت صلاحياته تسري مباشرة */
-const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.slots.join(","), m.can.certs, m.name].join("|") : "-";
+const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.slots.join(","), m.can.certs, m.name, m.examOnly].join("|") : "-";
 let checking = false;
 async function checkMe() {
   if (!me || !api || checking) return; checking = true;
@@ -1813,14 +1815,15 @@ adminDo("fLessons", async () => { const lm = {}; let bad = false;
 $("bSettings").onclick = () => { show("vSettings"); renderSettings(); };
 const permBoxes = a => '<label><input type="checkbox" data-p="sessions"' + (a.can_sessions ? " checked" : "") + "> إدارة جلسات الاختبار</label>" +
   '<span style="font-weight:700">يكتب في خانة:</span>' + [1, 2, 3].map(k => '<label><input type="checkbox" data-slot="' + k + '"' + (sl(a).includes(k) ? " checked" : "") + "> " + SLOT_NAMES[k] + "</label>").join("") +
-  '<label><input type="checkbox" data-p="certs"' + (a.can_certs ? " checked" : "") + "> إصدار الشهادات</label>";
+  '<label><input type="checkbox" data-p="certs"' + (a.can_certs ? " checked" : "") + "> إصدار الشهادات</label>" +
+  '<label style="color:#b42318"><input type="checkbox" data-x="examOnly"' + (a.exam_only ? " checked" : "") + "> 🔒 الاختبار فقط (لا يفتح باقي التبويبات)</label>";
 async function renderSettings() {
   $("accErr").textContent = "";
   try { accounts = await api.listExaminers(); } catch (e) { $("accErr").textContent = e.message; return; }
   const box = $("accList"); box.innerHTML = "";
   accounts.slice().sort((x, y) => (y.is_admin - x.is_admin) || String(x.created_at || "").localeCompare(String(y.created_at || ""))).forEach(a => {
     const d = document.createElement("div"); d.className = "item acc";
-    const off = a.active === false, perms = [a.can_sessions && "إدارة الجلسات", sl(a).length && "يكتب في: " + slotsText(sl(a)), a.can_certs && "الشهادات"].filter(Boolean);
+    const off = a.active === false, perms = [a.can_sessions && "إدارة الجلسات", sl(a).length && "يكتب في: " + slotsText(sl(a)), a.can_certs && "الشهادات", a.exam_only && "🔒 الاختبار فقط"].filter(Boolean);
     const g = document.createElement("div"); g.className = "grow";
     g.innerHTML = "<b>" + esc(a.display_name || a.login || "") + "</b> " + (a.is_admin ? '<span class="tag main">الحساب الرئيسي</span>' : off ? '<span class="tag off">معطّل</span>' : '<span class="tag graded">مفعّل</span>') +
       '<div class="muted">اسم الدخول: ' + esc(a.login || "—") + (a.is_admin ? " • كل الصلاحيات" : " • " + (perms.length ? perms.join("، ") : "عرض فقط")) + "</div>" +
@@ -1832,7 +1835,7 @@ async function renderSettings() {
       const mk = (t, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + cls; b.textContent = t; b.onclick = fn; bar.appendChild(b); return b; };
       const perm = () => { const o = { slots: [] }; g.querySelectorAll("input[data-p]").forEach(i => o[i.dataset.p] = i.checked); g.querySelectorAll("input[data-slot]:checked").forEach(i => o.slots.push(+i.dataset.slot)); return o; };
       const run = async (b, fn, done) => { b.disabled = true; $("accErr").textContent = ""; try { await fn(); if (done) alert(done); await renderSettings(); } catch (e) { $("accErr").textContent = (a.display_name || a.login) + ": " + e.message; b.disabled = false; } };
-      const bs = mk("حفظ الصلاحيات", "solid", () => run(bs, () => api.updateAccount(a.user_id, null, !off, perm())));
+      const bs = mk("حفظ الصلاحيات", "solid", () => run(bs, async () => { await api.updateAccount(a.user_id, null, !off, perm()); const x = g.querySelector('input[data-x="examOnly"]').checked; if (x !== !!a.exam_only) await api.setExamOnly(a.user_id, x); }));
       mk("سجل الدخول والنشاط", "", () => openHistory(a.user_id));
       const bp = mk("كلمة مرور جديدة", "", () => {
         const pw = prompt("كلمة المرور الجديدة لـ " + (a.display_name || a.login) + " (6 على الأقل):"); if (pw == null) return;
@@ -1946,13 +1949,16 @@ async function wxOpen(id) {
   $("wxLinkBox").value = wxUrl(wxCur);
   await wxLoadSubs();
 }
+/* كم مرة خرج الطالب من صفحة الاختبار، وهل أُرسل تلقائيًا */
+const wxLeaves = w => { const a = w.answers || {}, n = +a._leaves || 0; return n ? ' <span class="tag" style="background:#fde8e8;color:#b42318">🚪 خرج من الصفحة ' + n + (n === 1 ? " مرة" : " مرات") + (a._auto ? " • أُرسل تلقائيًا" : "") + "</span>" : ""; };
 async function wxLoadSubs() {
   try { wxSubs = await api.listWrittenSubs(wxCur.id); } catch (e) { $("wxSubs").innerHTML = '<span class="err-msg">' + esc(e.message) + "</span>"; return; }
   const box = $("wxSubs"); box.innerHTML = wxSubs.length ? "" : '<span class="muted">لم يرسل أحد بعد.</span>';
   const done = wxSubs.filter(w => w.status === "approved").length;
   if (wxSubs.length) box.insertAdjacentHTML("beforeend", '<div class="muted">التسليمات: ' + wxSubs.length + " • معتمدة: " + done + " • بانتظار: " + (wxSubs.length - done) + "</div>");
   wxSubs.forEach(w => { const d = document.createElement("div"); d.className = "item";
-    d.innerHTML = '<div class="grow"><b>' + esc(stName(w.student_id)) + "</b> " + wxStatus(w) + '<div class="muted">' + esc(w.country) + ' • <bdi dir="ltr">' + esc(w.phone) + "</bdi> • " + esc(fmtTime(w.submitted_at)) +
+    const lv = wxLeaves(w);
+    d.innerHTML = '<div class="grow"><b>' + esc(stName(w.student_id)) + "</b> " + wxStatus(w) + lv + '<div class="muted">' + esc(w.country) + ' • <bdi dir="ltr">' + esc(w.phone) + "</bdi> • " + esc(fmtTime(w.submitted_at)) +
       (w.status === "approved" ? " • الدرجة " + fmtN(w.score) + " من " + fmtN(w.total) : "") + "</div></div>";
     const b = document.createElement("button"); b.className = "btn solid"; b.type = "button"; b.textContent = "مراجعة"; b.onclick = () => wxReview(w.id); d.appendChild(b);
     if (w.status !== "submitted") { const wa = document.createElement("button"); wa.className = "btn"; wa.type = "button"; wa.textContent = "واتساب"; wa.onclick = () => wxWhatsApp(w); d.appendChild(wa); }
@@ -2023,7 +2029,7 @@ function wxReview(id) {
   const w = wxSubs.find(x => x.id === id); if (!w) return;
   wxRev = { w, g: JSON.parse(JSON.stringify(w.grading || {})) };
   $("wxrTitle").textContent = stName(w.student_id) + " — " + wxCur.title;
-  $("wxrMeta").innerHTML = esc(w.country) + ' • <bdi dir="ltr">' + esc(w.phone) + "</bdi> • أُرسل " + esc(fmtTime(w.submitted_at)) + " • " + wxStatus(w);
+  $("wxrMeta").innerHTML = esc(w.country) + ' • <bdi dir="ltr">' + esc(w.phone) + "</bdi> • أُرسل " + esc(fmtTime(w.submitted_at)) + " • " + wxStatus(w) + wxLeaves(w);
   const ro = w.status === "approved" || !can("sessions");
   const box = $("wxrQs"); box.innerHTML = "";
   wxCur.questions.forEach((q, i) => {

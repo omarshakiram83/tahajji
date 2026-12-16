@@ -30,6 +30,10 @@
   .err{color:var(--red);font-weight:700;margin-top:10px;white-space:pre-line}
   .center{text-align:center;padding:40px 18px}
   .hidden{display:none !important}
+  .warn{background:#fff4e5;border:1.5px solid #f0b46a;color:#7a4a00;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-weight:700}
+  #ov{position:fixed;inset:0;background:rgba(20,30,24,.7);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
+  #ov .box{background:#fff;border-radius:18px;max-width:520px;width:100%;padding:22px;text-align:center}
+  #ov h2{color:var(--red);margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -45,19 +49,26 @@
       <datalist id="countries"></datalist>
       <label class="f" for="phone">رقم الواتساب مع رمز الدولة</label>
       <input type="tel" id="phone" dir="ltr" inputmode="tel" required placeholder="+9665xxxxxxxx">
-      <div class="muted">يبدأ بـ + ثم رمز الدولة، مثل <bdi dir="ltr">+962</bdi> للأردن، و<bdi dir="ltr">+966</bdi> للسعودية، و<bdi dir="ltr">+20</bdi> لمصر. يُرسل إليك عليه تصحيح الاختبار.</div>
+      <div class="muted" id="phoneHelp">يبدأ بـ + ثم رمز الدولة، مثل <bdi dir="ltr">+962</bdi> للأردن، و<bdi dir="ltr">+966</bdi> للسعودية، و<bdi dir="ltr">+20</bdi> لمصر. يُرسل إليك عليه تصحيح الاختبار.</div>
+      <div class="warn" style="margin:16px 0 0">⚠️ بعد أن تبدأ لا تخرج من هذه الصفحة: لا تفتح تبويبًا آخر ولا تطبيقًا آخر. كل خروج يُسجَّل ويراه الممتحن، وبعد <b>3</b> مرات يُرسل اختبارك تلقائيًا بما كتبته.</div>
+      <button class="btn" id="start" type="button" style="margin-top:14px">ابدأ الاختبار</button>
+      <div class="err" id="err0"></div>
     </div>
+    <div id="exam" class="hidden">
+    <div class="warn" id="leaveBar">⚠️ لا تخرج من هذه الصفحة حتى ترسل. الخروج: <span id="leaveN">0</span> من 3</div>
     <div id="qs"></div>
     <div class="card">
       <button class="btn" id="send" type="submit">إرسال الاختبار</button>
       <div class="muted" style="margin-top:8px">لا يمكن تعديل الإجابات بعد الإرسال. تُحفظ إجاباتك في هذا الجهاز أثناء الكتابة.</div>
       <div class="err" id="err"></div>
     </div>
+    </div>
   </form>
+  <div id="ov" class="hidden"><div class="box"><h2 id="ovT">خرجت من صفحة الاختبار</h2><p id="ovP"></p><button class="btn" id="ovOk" type="button">أعود إلى الاختبار</button></div></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=72c31c1f"></script>
+<script src="api.js?v=bf014ab2"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -69,8 +80,9 @@ $("countries").innerHTML = COUNTRIES.map(c => '<option value="' + c + '">').join
 let api = null, exam = null;
 const show = (t, isErr) => { $("msg").innerHTML = t; $("msg").classList.remove("hidden"); $("msg").style.color = isErr ? "var(--red)" : ""; $("form").classList.add("hidden"); };
 function draft() { try { return JSON.parse(localStorage.getItem(DRAFT) || "{}"); } catch (e) { return {}; } }
+const MAXL = 3; let started = false, leaves = 0, away = false, asking = false, sending = false, sent = false;
 function keep() {
-  const d = { who: $("who").value, country: $("country").value, phone: $("phone").value, a: answers() };
+  const d = { who: $("who").value, country: $("country").value, phone: $("phone").value, a: answers(), started, leaves };
   try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch (e) {}
 }
 function answers() {
@@ -82,6 +94,34 @@ function answers() {
   return a;
 }
 const cleanPhone = v => { let p = String(v || "").replace(/[\s\-().]/g, ""); if (p.startsWith("00")) p = "+" + p.slice(2); return p; };
+function checkWho(errBox) {
+  const who = $("who").value, country = $("country").value.trim(), phone = cleanPhone($("phone").value);
+  if (!who) { errBox.textContent = "اختر اسمك من القائمة."; $("who").focus(); return null; }
+  if (!country) { errBox.textContent = "اكتب اسم بلدك."; $("country").focus(); return null; }
+  if (!/^\+[0-9]{8,15}$/.test(phone)) { errBox.textContent = "اكتب رقم الواتساب مع رمز الدولة، مثل ‎+9665xxxxxxxx"; $("phone").focus(); return null; }
+  return { who, country, phone, name: ($("who").selectedOptions[0] || {}).textContent || "" };
+}
+function begin() {
+  started = true; ["who", "country", "phone"].forEach(id => $(id).disabled = true);
+  $("start").classList.add("hidden"); $("exam").classList.remove("hidden"); $("leaveN").textContent = leaves; keep();
+}
+$("start").onclick = () => { $("err0").textContent = ""; if (checkWho($("err0"))) { begin(); window.scrollTo(0, $("exam").offsetTop - 10); } };
+/* الخروج من الصفحة: يُعدّ مرة واحدة لكل خروج، وبعد 3 مرات يُرسل الاختبار */
+function left() {
+  if (!started || sent || sending || asking || away) return;
+  away = true; leaves++; keep(); $("leaveN").textContent = leaves;
+  if (leaves >= MAXL) submit(true);
+}
+function back() {
+  if (!away) return; away = false; if (sent) return;
+  if (leaves >= MAXL) { if (!sending) submit(true); return; }
+  $("ovT").textContent = "خرجت من صفحة الاختبار"; $("ovP").textContent = "هذا الخروج رقم " + leaves + " من " + MAXL + "، وقد سُجِّل. إن خرجت " + (MAXL - leaves === 1 ? "مرة أخرى" : (MAXL - leaves) + " مرات أخرى") + " يُرسل اختبارك تلقائيًا بما كتبته.";
+  $("ovOk").classList.remove("hidden"); $("ov").classList.remove("hidden");
+}
+document.addEventListener("visibilitychange", () => document.hidden ? left() : back());
+addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) left(); }, 200));
+addEventListener("focus", back);
+$("ovOk").onclick = () => $("ov").classList.add("hidden");
 async function boot() {
   try { api = window.ExamApi.create(); } catch (e) { show("تعذّر الاتصال.", true); return; }
   if (!token) { show("رابط الاختبار غير صالح.", true); return; }
@@ -97,27 +137,36 @@ async function boot() {
   const d = draft();
   if (d.who && exam.students.some(s => s.id === d.who && !s.done)) $("who").value = d.who;
   if (d.country) $("country").value = d.country; if (d.phone) $("phone").value = d.phone;
+  leaves = +d.leaves || 0;
   Object.entries(d.a || {}).forEach(([k, v]) => { const t = $("t_" + k); if (t) t.value = v; else { const r = document.querySelector('input[name="q_' + k + '"][value="' + v + '"]'); if (r) r.checked = true; } });
   $("msg").classList.add("hidden"); $("form").classList.remove("hidden");
   $("form").addEventListener("input", keep); $("form").addEventListener("change", keep);
+  if (d.started && checkWho($("err0"))) { begin(); if (leaves >= MAXL) submit(true); }
 }
-$("form").addEventListener("submit", async e => {
-  e.preventDefault(); $("err").textContent = "";
-  const who = $("who").value, country = $("country").value.trim(), phone = cleanPhone($("phone").value), a = answers();
-  if (!who) { $("err").textContent = "اختر اسمك من القائمة."; $("who").focus(); return; }
-  if (!country) { $("err").textContent = "اكتب اسم بلدك."; $("country").focus(); return; }
-  if (!/^\+[0-9]{8,15}$/.test(phone)) { $("err").textContent = "اكتب رقم الواتساب مع رمز الدولة، مثل ‎+9665xxxxxxxx"; $("phone").focus(); return; }
-  const empty = exam.questions.filter(q => a[q.id] == null).length;
-  const name = ($("who").selectedOptions[0] || {}).textContent || "";
-  if (!confirm((empty ? "لم تُجب عن " + empty + " من الأسئلة.\n" : "") + "إرسال الاختبار باسم «" + name + "»؟ لا يمكن التعديل بعد الإرسال.")) return;
-  $("send").disabled = true; $("send").textContent = "جارٍ الإرسال…";
+async function submit(auto) {
+  if (sending || sent) return; $("err").textContent = "";
+  const w = checkWho($("err")); if (!w) return;
+  const a = answers();
+  if (!auto) {
+    const empty = exam.questions.filter(q => a[q.id] == null).length;
+    asking = true; const yes = confirm((empty ? "لم تُجب عن " + empty + " من الأسئلة.\n" : "") + "إرسال الاختبار باسم «" + w.name + "»؟ لا يمكن التعديل بعد الإرسال."); setTimeout(() => asking = false, 400);
+    if (!yes) return;
+  }
+  a._leaves = leaves; if (auto) a._auto = true;
+  sending = true; $("send").disabled = true; $("send").textContent = "جارٍ الإرسال…";
+  if (auto) { $("ovT").textContent = "يُرسل اختبارك الآن"; $("ovP").textContent = "خرجت من الصفحة " + leaves + " مرات، فيُرسل اختبارك تلقائيًا بما كتبته."; $("ovOk").classList.add("hidden"); $("ov").classList.remove("hidden"); }
   try {
-    await api.writtenSubmit(token, who, country, phone, a);
-    try { localStorage.setItem(DONE, "1"); localStorage.removeItem(DRAFT); } catch (e) {}
-    show("✓ أُرسل اختبارك يا " + esc(name) + ". جزاك الله خيرًا، وسيصلك التصحيح على الواتساب.");
+    await api.writtenSubmit(token, w.who, w.country, w.phone, a);
+    sent = true; try { localStorage.setItem(DONE, "1"); localStorage.removeItem(DRAFT); } catch (e) {}
+    $("ov").classList.add("hidden");
+    show((auto ? "أُرسل اختبارك تلقائيًا لأنك خرجت من الصفحة " + leaves + " مرات.<br>" : "✓ أُرسل اختبارك يا " + esc(w.name) + ". ") + "جزاك الله خيرًا، وسيصلك التصحيح على الواتساب.");
     window.scrollTo(0, 0);
-  } catch (err) { $("err").textContent = "لم يُرسل: " + (err.message || err); $("send").disabled = false; $("send").textContent = "إرسال الاختبار"; }
-});
+  } catch (err) {
+    $("err").textContent = "لم يُرسل: " + (err.message || err); $("send").disabled = false; $("send").textContent = "إرسال الاختبار";
+    if (auto) { $("ovP").textContent = "تعذّر الإرسال التلقائي: " + (err.message || err) + "\nتأكد من الإنترنت ثم اضغط «إرسال الاختبار»."; $("ovOk").classList.remove("hidden"); }
+  } finally { sending = false; }
+}
+$("form").addEventListener("submit", e => { e.preventDefault(); submit(false); });
 boot();
 </script>
 </body>

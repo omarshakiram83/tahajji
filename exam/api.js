@@ -35,6 +35,7 @@
     const active = !!ex && ex.active !== false, admin = active && !!ex.is_admin;
     const slots = admin ? [1, 2, 3] : !active ? [] : (Array.isArray(ex.grade_slots) ? ex.grade_slots : ex.can_grade ? [1, 2, 3] : []).map(Number);
     return { id, email, name: ex ? ex.display_name : "", login: ex ? ex.login || "" : "", isExaminer: active, isAdmin: admin, slots,
+      examOnly: active && !admin && !!ex.exam_only,
       can: { sessions: admin || (active && !!ex.can_sessions), grade: slots.length > 0, certs: admin || (active && !!ex.can_certs) } };
   }
 
@@ -97,6 +98,7 @@
         ok(await sb.rpc("admin_update_account", { p_user: userId, p_name: name || null, p_active: !!active,
           p_sessions: !!perm.sessions, p_slots: perm.slots || [], p_certs: !!perm.certs }));
       },
+      async setExamOnly(userId, on) { ok(await sb.from("examiners").update({ exam_only: !!on }).eq("user_id", userId)); },
       async setPassword(userId, password) { ok(await sb.rpc("admin_set_password", { p_user: userId, p_password: password })); },
       async listSessions(filter) {
         let q = sb.from("sessions").select("id,student_id,riwaya_id,examiner_id,tester_id,c1_id,c2_id,lessons,status,current_lesson,lesson_scores,written,oral,written_max,oral_max,graded_at,started_at,updated_at").order("started_at", { ascending: false });
@@ -236,7 +238,7 @@
     const cur = () => { try { return sessionStorage.getItem("exam-mock-user"); } catch (e) { return null; } };
     function need() { const d = load(); const u = d.users.find(x => x.id === cur() && x.active !== false); if (!u) throw new Error("غير مسجّل أو الحساب معطّل"); return { d, u }; }
     const slotsOf = u => u.admin ? [1, 2, 3] : Array.isArray(u.grade_slots) ? u.grade_slots : u.can_grade ? [1, 2, 3] : [];
-    const exOf = u => ({ display_name: u.name, login: u.login, is_admin: !!u.admin, active: u.active !== false, can_sessions: !!u.can_sessions, can_grade: slotsOf(u).length > 0, grade_slots: slotsOf(u), can_certs: !!u.can_certs });
+    const exOf = u => ({ display_name: u.name, login: u.login, is_admin: !!u.admin, active: u.active !== false, can_sessions: !!u.can_sessions, can_grade: slotsOf(u).length > 0, grade_slots: slotsOf(u), can_certs: !!u.can_certs, exam_only: !!u.exam_only });
     const cleanSlots = a => Array.from(new Set((a || []).map(Number).filter(k => k >= 1 && k <= 3))).sort();
     const can = (u, p) => u.active !== false && (u.admin || !!u["can_" + p]);
     const must = (u, p, msg) => { if (!can(u, p)) throw new Error(msg || "ليست لك هذه الصلاحية"); };
@@ -267,6 +269,7 @@
         const sl = cleanSlots(perm.slots);
         const nu = { id: uid(), email, pw, login: login.trim(), name: (name || "").trim() || login.trim(), admin: false, active: true, can_sessions: !!perm.sessions, can_grade: sl.length > 0, grade_slots: sl, can_certs: !!perm.certs, created_at: new Date().toISOString() };
         d.users.push(nu); act(d, u, "account_create", null, { target: nu.id, name: nu.name }); save(d); return nu.id; },
+      async setExamOnly(id, on) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); const t = d.users.find(x => x.id === id); if (!t) throw new Error("الحساب غير موجود"); t.exam_only = !!on; save(d); },
       async updateAccount(id, name, active, perm) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); const t = d.users.find(x => x.id === id); if (!t) throw new Error("الحساب غير موجود");
         if (t.admin) { if (!active) throw new Error("لا يمكن تعطيل الحساب الرئيسي"); if (name) t.name = name; save(d); return; }
         const sl = cleanSlots(perm.slots), was = t.active !== false;

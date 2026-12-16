@@ -21,6 +21,7 @@ alter table public.examiners add column if not exists can_grade    boolean not n
 alter table public.examiners add column if not exists can_certs    boolean not null default false;  -- إصدار الشهادات
 -- الخانات التي يكتب فيها الحساب: 1 المختبِر، 2 لجنة ١، 3 لجنة ٢ (يختارها الحساب الرئيسي)
 alter table public.examiners add column if not exists grade_slots  smallint[] not null default '{}';
+alter table public.examiners add column if not exists exam_only    boolean not null default false;  -- يرى تبويب الاختبار فقط
 update public.examiners set grade_slots = '{1,2,3}' where can_grade and grade_slots = '{}';
 
 create or replace function public.is_examiner() returns boolean
