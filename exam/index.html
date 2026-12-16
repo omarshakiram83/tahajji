@@ -477,6 +477,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 <!-- شاشة الاختبار -->
 <section id="vExam" class="hidden">
   <div class="ex-top">
+    <button class="btn solid" id="bPause" type="button" title="يحفظ كل ما فُعل (المربعات والدرجات والدرس الحالي) ويغلقه عند اللجنة، وتكمله بعد الاستراحة من «استئناف هذا الاختبار»">⏸ حفظ واستراحة</button>
     <button class="btn" id="bLeave" title="الاختبار يبقى محفوظًا وتكمله من «متابعة»">🏠 القائمة الرئيسية</button>
     <div class="who"><b id="xName"></b><span id="xMeta"></span></div>
     <span id="save2" class="pill ok"><span class="dot"></span><span class="txt">محفوظ</span></span>
@@ -492,7 +493,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <button class="btn red solid" id="bFinish">إنهاء الاختبار وإدخال الدرجات</button>
   </div>
   <div class="lessons" id="lessonBar"></div>
-  <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bLeaveZ" type="button">🏠 القائمة الرئيسية</button><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span>
+  <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bPauseZ" type="button">⏸ حفظ واستراحة</button><button class="btn zoom-only" id="bLeaveZ" type="button">🏠 القائمة الرئيسية</button><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span>
     <span class="slot" id="slot1"><span class="who">المختبِر<b id="sn1">—</b></span><input type="text" id="sv1" inputmode="decimal" autocomplete="off" aria-label="درجة المختبِر"></span>
     <span class="slot" id="slot2"><span class="who">لجنة ١<b id="sn2">—</b></span><input type="text" id="sv2" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ١"></span>
     <span class="slot" id="slot3"><span class="who">لجنة ٢<b id="sn3">—</b></span><input type="text" id="sv3" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ٢"></span>
@@ -792,7 +793,7 @@ async function joinPoll() {
     const L = (await api.listLiveSessions()).filter(x => x.display && +x.display.live_at > old && joinMine(x) && !joinSeen().includes(key(x)) && !(S && S.id === x.id));
     if (!L.length) return;
     const x = L[0]; joinFor = x.id; joinMark(key(x));
-    const resumed = Date.now() - new Date(x.started_at).getTime() > 10 * 60e3;
+    const resumed = !!x.display.resumed;
     $("mJoin").querySelector("h2").textContent = resumed ? "🔔 استُؤنف اختبار الآن" : "🔔 بدأ اختبار الآن";
     const who = accName(testerOf(x)) || "المختبِر", sl = [1, 2, 3].filter(k => mySlots().includes(k) && (slotOwner(x, k) == null || slotOwner(x, k) === me.id));
     $("joinText").innerHTML = "الطالب: <b>" + esc(stName(x.student_id)) + "</b><br>المختبِر: <b>" + esc(who) + "</b>" + (sl.length ? "<br>خانتك: <b>" + esc(sl.map(k => SLOT_NAMES[k]).join("، ")) + "</b>" : "");
@@ -939,7 +940,7 @@ function addDelete(row, x, after) {
 }
 async function openSession(id) {
   S = await api.getSession(id);
-  if (S && testerOf(S) === me.id && can("sessions")) S.liveAt = Date.now();
+  if (S && testerOf(S) === me.id && can("sessions")) { S.resumed = !!(S.display && S.display.live_at) || !!S.current_lesson; S.liveAt = Date.now(); }
   else if (S) { S.wasLive = !!(S.display && S.display.live); if (S.wasLive) joinMark(id + ":" + S.display.live_at); }
   const [ms, gr] = await Promise.all([api.listMarks(id), api.listLessonGrades(id).catch(() => [])]);
   gradesNow = gr; dirty = {}; followOn = !isRunner(); $("followCb").checked = followOn;
@@ -968,15 +969,35 @@ function applyExamPerms() {
 }
 $("followCb").onchange = () => { followOn = $("followCb").checked; if (followOn) pollExam(); };
 /* أغلق المختبِر الاختبار: تُحفظ درجاتك المكتوبة ثم ترجع إلى القائمة */
-async function closedByTester() {
+async function closedByTester(pause) {
   if (!S) return; const nm = stName(S.student_id);
-  try { if (Object.keys(dirty).length) await saveMyGrade(); } catch (e) {}
+  try { if (Object.values(dirty).some(Boolean)) await saveMyGrade(); } catch (e) {}
   if (failed.length) { $("closedNote").textContent = "أغلق المختبِر الاختبار، لكن بعض درجاتك لم تُحفظ بعد بسبب الاتصال. ابقَ في الاختبار حتى تُحفظ ثم اضغط «القائمة الرئيسية»."; $("mClosed").classList.remove("hidden"); S.wasLive = false; return; }
   if (shown) await closeWord();
   api.logEvent("leave_exam", S.id);
   setZoom(false); S = null; gradesNow = []; $("hdr").classList.remove("hidden"); show("vStart"); onPick(); refreshSave();
-  $("closedNote").textContent = "أغلق المختبِر اختبار الطالب «" + nm + "». حُفظت درجاتك."; $("mClosed").classList.remove("hidden");
+  $("mClosed").querySelector("h2").textContent = pause ? "⏸ استراحة" : "انتهى الاختبار";
+  $("closedNote").textContent = pause ? "أوقف المختبِر اختبار الطالب «" + nm + "» للاستراحة، وحُفظت درجاتك. سيُفتح عندك تلقائيًا عند الاستئناف." : "أغلق المختبِر اختبار الطالب «" + nm + "». حُفظت درجاتك."; $("mClosed").classList.remove("hidden");
 }
+/* حفظ واستراحة: يحفظ كل شيء وينتظر اكتمال الحفظ، ثم يغلق الاختبار عند الجميع */
+async function pauseExam() {
+  if (!S) return; const btns = [$("bPause"), $("bPauseZ")]; btns.forEach(b => b && (b.disabled = true));
+  try {
+    if (Object.values(dirty).some(Boolean)) await saveMyGrade();
+    if (isRunner() && curPage) { S.current_lesson = curPage; persist("lesson", () => api.updateSession(S.id, { current_lesson: curPage })); }
+    if (shown) await closeWord();
+    if (isRunner()) pushDisplay("pause");
+    const run = isRunner(); await new Promise(r => setTimeout(r, 150));
+    for (let i = 0; i < 60 && pending > 0; i++) await new Promise(r => setTimeout(r, 250));
+    if (failed.length || Object.values(dirty).some(Boolean)) { alert("لم يُحفظ كل شيء بعد بسبب الاتصال. انتظر قليلًا ثم اضغط «حفظ واستراحة» مرة أخرى."); return; }
+    const nm = stName(S.student_id); api.logEvent("leave_exam", S.id);
+    setZoom(false); S = null; gradesNow = []; $("hdr").classList.remove("hidden"); show("vStart"); onPick(); refreshSave();
+    $("mClosed").querySelector("h2").textContent = "✓ حُفظ الاختبار";
+    $("closedNote").textContent = "حُفظ كل ما فُعل في اختبار الطالب «" + nm + "». " + (run ? "بعد الاستراحة اختر الطالب واضغط «استئناف هذا الاختبار»، فيُفتح عند اللجنة أيضًا." : "يُفتح عندك تلقائيًا حين يستأنفه المختبِر.");
+    $("mClosed").classList.remove("hidden");
+  } finally { btns.forEach(b => b && (b.disabled = false)); }
+}
+$("bPause").onclick = pauseExam; $("bPauseZ").onclick = pauseExam;
 $("bClosedOk").onclick = () => $("mClosed").classList.add("hidden");
 $("bLeaveZ") && ($("bLeaveZ").onclick = () => $("bLeave").click());
 $("bLeave").onclick = async () => {
@@ -1098,7 +1119,7 @@ async function pollExam() {
     if (!isRunner()) {
       const dl = s2.display || {};
       if (dl.live) S.wasLive = true;
-      else if (S.wasLive && dl.live === false) { polling = false; await closedByTester(); return; }
+      else if (S.wasLive && dl.live === false) { polling = false; await closedByTester(!!dl.pause); return; }
       const ms = await api.listMarks(sid), nm = {}; ms.forEach(m => (nm[m.lesson] = nm[m.lesson] || new Set()).add(m.g)); marks = nm;
       const L = s2.display && s2.display.lesson;
       if (followOn && L && L !== curPage && PAGES.some(p => p.file === L)) { polling = false; await loadPage(L); return; }
@@ -1163,8 +1184,8 @@ const APP_VER = ((document.querySelector('script[src*="frame.js"]') || {}).src |
 let topG = -1, focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [], picksBy = {};   // الكلمات المختارة للعرض، لكل درس على حدة
 function pushDisplay(off) {
   if (!S || !isRunner()) return;
-  const d = off ? { lesson: null, shown: false, live: false, live_at: S.liveAt || null, at: Date.now() }
-              : { live: true, live_at: S.liveAt || (S.liveAt = Date.now()), lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, top: topG, v: APP_VER, at: Date.now() };
+  const d = off ? { lesson: null, shown: false, live: false, pause: off === "pause", live_at: S.liveAt || null, at: Date.now() }
+              : { live: true, resumed: !!S.resumed, live_at: S.liveAt || (S.liveAt = Date.now()), lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, top: topG, v: APP_VER, at: Date.now() };
   const tk = S.display_token, sid = S.id;
   clearTimeout(dispTimer);
   dispTimer = setTimeout(() => persist("display", () => api.setDisplay(tk, sid, d)), off ? 0 : 120);
