@@ -334,7 +334,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
         <div><label class="f" for="wxCohort">الدفعة</label><select id="wxCohort"></select></div>
       </div>
       <div id="wxQs" style="margin-top:12px"></div>
-      <div class="row"><button class="btn" id="bWxAddT" type="button">+ سؤال مقالي</button><button class="btn" id="bWxAddM" type="button">+ اختيار من متعدد</button></div>
+      <div class="row"><button class="btn" id="bWxAddT" type="button">+ سؤال مقالي</button><button class="btn" id="bWxAddM" type="button">+ اختيار من متعدد</button><button class="btn solid" id="bWxImport" type="button">📥 استيراد الأسئلة (من Claude)</button></div>
       <div class="muted" id="wxTotal"></div>
       <div class="err-msg" id="wxErr"></div>
       <div class="row" style="margin-top:12px"><button class="btn solid big" id="bWxSave" type="button">حفظ الاختبار</button><button class="btn big" id="bWxCancel" type="button">رجوع</button></div>
@@ -549,6 +549,14 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <textarea id="wxPasteBox" dir="ltr" style="width:100%;min-height:260px;font-family:monospace;font-size:14px"></textarea>
   <div class="err-msg" id="wxPasteErr"></div>
   <div class="row" style="margin-top:10px"><button class="btn solid big" id="bWxApply" type="button">تطبيق التصحيح</button><button class="btn big" id="bWxPasteClose" type="button">رجوع</button></div>
+</div></div>
+
+<div class="modal hidden" id="mWxImport"><div class="box wide">
+  <h2>استيراد الأسئلة</h2>
+  <p class="muted">الصق هنا الأسئلة الجاهزة التي هيّأها لك Claude (مقالي، صح وخطأ، اختيار من متعدد، أكمل الفراغ). تُضاف إلى أسئلة هذا الاختبار، وتستطيع تعديلها بعد ذلك.</p>
+  <textarea id="wxImpBox" dir="ltr" style="width:100%;min-height:260px;font-family:monospace;font-size:14px"></textarea>
+  <div class="err-msg" id="wxImpErr"></div>
+  <div class="row" style="margin-top:10px"><button class="btn solid big" id="bWxImpGo" type="button">استيراد</button><button class="btn big" id="bWxImpClose" type="button">رجوع</button></div>
 </div></div>
 
 <!-- مراجعة تسليم طالب -->
@@ -1788,7 +1796,7 @@ function wxDrawQs() {
   const box = $("wxQs"); box.innerHTML = "";
   wxDraft.questions.forEach((q, i) => {
     const d = document.createElement("div"); d.className = "wxq";
-    d.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center"><b>السؤال ' + (i + 1) + (q.type === "mcq" ? " (اختيار من متعدد)" : " (مقالي)") + '</b><span class="row" style="margin:0">' +
+    d.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center"><b>السؤال ' + (i + 1) + " (" + wxKindLabel(q) + ")" + '</b><span class="row" style="margin:0">' +
       '<label style="font-weight:600">الدرجة <input type="number" min="0" step="any" data-k="points" value="' + esc(q.points) + '" style="width:80px;min-height:40px"></label>' +
       '<button class="btn" type="button" data-a="up">↑</button><button class="btn" type="button" data-a="down">↓</button><button class="btn red" type="button" data-a="del">حذف</button></span></div>' +
       '<label class="f">نص السؤال</label><textarea data-k="text">' + esc(q.text) + "</textarea>" +
@@ -1812,6 +1820,28 @@ const wxNewId = () => "q" + Math.random().toString(36).slice(2, 8);
 $("bWxNew").onclick = () => wxEditor(null);
 $("bWxAddT").onclick = () => { wxDraft.questions.push({ id: wxNewId(), type: "text", text: "", model: "", points: 1 }); wxDrawQs(); };
 $("bWxAddM").onclick = () => { wxDraft.questions.push({ id: wxNewId(), type: "mcq", text: "", options: [], correct: "0", points: 1 }); wxDrawQs(); };
+const wxKindLabel = q => q.kind === "tf" ? "صح وخطأ" : q.kind === "fill" ? "أكمل الفراغ" : q.type === "mcq" ? "اختيار من متعدد" : "مقالي";
+function wxImportParse(raw) {
+  let t = String(raw || "").trim().replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "").trim();
+  const a = t.indexOf("{"), b = t.indexOf("["); const st = a < 0 ? b : b < 0 ? a : Math.min(a, b);
+  if (st < 0) throw new Error("لم أجد الأسئلة في النص الملصق");
+  let j; try { j = JSON.parse(t.slice(st, Math.max(t.lastIndexOf("}"), t.lastIndexOf("]")) + 1)); } catch (e) { throw new Error("النص غير مكتمل؛ انسخه كاملًا من بدايته إلى نهايته"); }
+  const L = Array.isArray(j) ? j : j.questions; if (!Array.isArray(L) || !L.length) throw new Error("لا توجد أسئلة");
+  const norm = x => String(x == null ? "" : x).trim(), yes = v => v === true || /^(صح|صحيح|صحيحة|true|t|1|نعم)$/i.test(norm(v));
+  return L.map((x, i) => {
+    const ty = norm(x.type).toLowerCase(), text = norm(x.text || x.q || x.question), pts = +x.points > 0 ? +x.points : 1;
+    if (!text) throw new Error("السؤال " + (i + 1) + " بلا نص");
+    if (/^(tf|truefalse|true_false|صح وخطأ|صح_خطأ)$/.test(ty)) return { id: wxNewId(), type: "mcq", kind: "tf", text, options: ["صح", "خطأ"], correct: yes(x.answer != null ? x.answer : x.correct) ? "0" : "1", points: pts };
+    if (/^(mcq|choice|اختيار)/.test(ty)) { const o = (x.options || []).map(norm).filter(Boolean); if (o.length < 2) throw new Error("السؤال " + (i + 1) + " يحتاج خيارين على الأقل");
+      let c = x.correct != null ? x.correct : x.answer; let k = typeof c === "number" ? c : o.indexOf(norm(c)); if (k < 0 && /^\d+$/.test(norm(c))) k = +c;
+      if (!(k >= 0 && k < o.length)) throw new Error("السؤال " + (i + 1) + ": لم أعرف الخيار الصحيح"); return { id: wxNewId(), type: "mcq", text, options: o, correct: String(k), points: pts }; }
+    const fill = /^(fill|blank|أكمل|املأ|أملأ)/.test(ty);
+    return { id: wxNewId(), type: "text", kind: fill ? "fill" : undefined, text, model: norm(x.model || x.answer), points: pts };
+  });
+}
+$("bWxImport").onclick = () => { $("wxImpBox").value = ""; $("wxImpErr").textContent = ""; $("mWxImport").classList.remove("hidden"); $("wxImpBox").focus(); };
+$("bWxImpClose").onclick = () => $("mWxImport").classList.add("hidden");
+$("bWxImpGo").onclick = () => { try { const Q = wxImportParse($("wxImpBox").value); wxDraft.questions.push(...Q); $("mWxImport").classList.add("hidden"); wxDrawQs(); alert("استُوردت " + Q.length + " أسئلة. راجعها ثم اضغط «حفظ الاختبار»."); } catch (e) { $("wxImpErr").textContent = e.message; } };
 $("bWxCancel").onclick = () => wxDraft && wxDraft.id ? wxOpen(wxDraft.id) : wxShowList();
 $("bWxSave").onclick = async () => {
   wxDraft.title = $("wxTitle").value.trim(); wxDraft.cohort = $("wxCohort").value;
