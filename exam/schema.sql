@@ -19,6 +19,9 @@ alter table public.examiners add column if not exists active       boolean not n
 alter table public.examiners add column if not exists can_sessions boolean not null default false;  -- إدارة جلسات الاختبار
 alter table public.examiners add column if not exists can_grade    boolean not null default false;  -- إدخال درجته في خانته
 alter table public.examiners add column if not exists can_certs    boolean not null default false;  -- إصدار الشهادات
+-- الخانات التي يكتب فيها الحساب: 1 المختبِر، 2 لجنة ١، 3 لجنة ٢ (يختارها الحساب الرئيسي)
+alter table public.examiners add column if not exists grade_slots  smallint[] not null default '{}';
+update public.examiners set grade_slots = '{1,2,3}' where can_grade and grade_slots = '{}';
 
 create or replace function public.is_examiner() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -39,7 +42,7 @@ $$;
 create or replace function public.can(p text) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.examiners e where e.user_id = auth.uid() and e.active and
-    (e.is_admin or case p when 'sessions' then e.can_sessions when 'grade' then e.can_grade when 'certs' then e.can_certs else false end))
+    (e.is_admin or case p when 'sessions' then e.can_sessions when 'grade' then coalesce(array_length(e.grade_slots, 1), 0) > 0 when 'certs' then e.can_certs else false end))
 $$;
 
 -- ───────────── الروايات والطلاب والإعدادات ─────────────
@@ -335,12 +338,21 @@ create table if not exists public.lesson_grades (
 );
 alter table public.lesson_grades enable row level security;
 
--- هل المستخدم الحالي هو صاحب هذه الخانة في هذه الجلسة، وله صلاحية الدرجات؟
+-- يكتب الحساب في خانة إذا كانت من خاناته، ولم تُعيَّن في هذا الاختبار لشخص آخر
 create or replace function public.can_grade_slot(p_session uuid, p_slot int) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.can('grade') and exists (
-    select 1 from public.sessions s where s.id = p_session and auth.uid() =
-      case p_slot when 1 then coalesce(s.tester_id, s.examiner_id) when 2 then s.c1_id when 3 then s.c2_id end)
+  select exists (
+    select 1 from public.examiners e, public.sessions s
+     where e.user_id = auth.uid() and e.active and s.id = p_session
+       and (e.is_admin or p_slot = any(e.grade_slots))
+       and coalesce(case p_slot when 1 then s.tester_id when 2 then s.c1_id when 3 then s.c2_id end, auth.uid()) = auth.uid())
+$$;
+-- تعديل درجة محفوظة: لصاحب الخانة المعيَّن، أو لمن حفظها إن لم تُعيَّن الخانة. لا يعدّل أحد درجة غيره.
+create or replace function public.can_edit_grade(p_session uuid, p_slot int, p_by uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.can_grade_slot(p_session, p_slot) and (p_by = auth.uid() or exists (
+    select 1 from public.sessions s where s.id = p_session and
+      case p_slot when 1 then s.tester_id when 2 then s.c1_id when 3 then s.c2_id end = auth.uid()))
 $$;
 
 drop policy if exists lg_read on public.lesson_grades;
@@ -348,9 +360,9 @@ create policy lg_read on public.lesson_grades for select to authenticated using 
 drop policy if exists lg_ins on public.lesson_grades;
 create policy lg_ins on public.lesson_grades for insert to authenticated with check (public.can_grade_slot(session_id, slot));
 drop policy if exists lg_upd on public.lesson_grades;
-create policy lg_upd on public.lesson_grades for update to authenticated using (public.can_grade_slot(session_id, slot)) with check (public.can_grade_slot(session_id, slot));
+create policy lg_upd on public.lesson_grades for update to authenticated using (public.can_edit_grade(session_id, slot, by_user)) with check (public.can_grade_slot(session_id, slot));
 drop policy if exists lg_del on public.lesson_grades;
-create policy lg_del on public.lesson_grades for delete to authenticated using (public.can_grade_slot(session_id, slot)
+create policy lg_del on public.lesson_grades for delete to authenticated using (public.can_edit_grade(session_id, slot, by_user)
   and exists (select 1 from public.sessions s where s.id = session_id and s.status = 'open'));
 
 -- الدروس الداخلة في الاختبار: المحددة للجلسة، وإلا كل درس له درجة كاملة
@@ -463,10 +475,12 @@ create trigger lesson_grades_after after insert or update or delete on public.le
 
 -- ───────────── حسابات اللجنة (للحساب الرئيسي) ─────────────
 -- كلمة المرور تُحفظ مشفّرة في نظام الدخول ولا تُقرأ ولا تُعرض بعد حفظها
+drop function if exists public.admin_create_account(text, text, text, text, boolean, boolean, boolean);
 create or replace function public.admin_create_account(p_email text, p_login text, p_name text, p_password text,
-  p_sessions boolean, p_grade boolean, p_certs boolean) returns uuid
+  p_sessions boolean, p_slots int[], p_certs boolean) returns uuid
 language plpgsql volatile security definer set search_path = public, extensions as $$
 declare uid uuid := gen_random_uuid(); em text := lower(btrim(coalesce(p_email, ''))); c text;
+        sl smallint[] := (select coalesce(array_agg(distinct x::smallint order by x::smallint), '{}') from unnest(coalesce(p_slots, '{}')) x where x between 1 and 3);
 begin
   if not public.is_admin() then raise exception 'للحساب الرئيسي فقط'; end if;
   if coalesce(btrim(p_login), '') = '' then raise exception 'اكتب اسم الدخول'; end if;
@@ -493,13 +507,13 @@ begin
              values ($1::text, $1, $2, ''email'', now(), now(), now())'
       using uid, jsonb_build_object('sub', uid::text, 'email', em);
   end if;
-  insert into public.examiners (user_id, display_name, login, is_admin, active, can_sessions, can_grade, can_certs)
+  insert into public.examiners (user_id, display_name, login, is_admin, active, can_sessions, can_grade, grade_slots, can_certs)
   values (uid, coalesce(nullif(btrim(p_name), ''), btrim(p_login)), btrim(p_login), false, true,
-          coalesce(p_sessions, false), coalesce(p_grade, false), coalesce(p_certs, false));
+          coalesce(p_sessions, false), coalesce(array_length(sl, 1), 0) > 0, sl, coalesce(p_certs, false));
   return uid;
 end $$;
-revoke all on function public.admin_create_account(text, text, text, text, boolean, boolean, boolean) from public, anon;
-grant execute on function public.admin_create_account(text, text, text, text, boolean, boolean, boolean) to authenticated;
+revoke all on function public.admin_create_account(text, text, text, text, boolean, int[], boolean) from public, anon;
+grant execute on function public.admin_create_account(text, text, text, text, boolean, int[], boolean) to authenticated;
 
 create or replace function public.admin_set_password(p_user uuid, p_password text) returns void
 language plpgsql volatile security definer set search_path = public, extensions as $$
@@ -513,10 +527,12 @@ revoke all on function public.admin_set_password(uuid, text) from public, anon;
 grant execute on function public.admin_set_password(uuid, text) to authenticated;
 
 -- الصلاحيات والتفعيل: تسري فورًا لأن الخادم يقرؤها في كل طلب. التعطيل يمنع الدخول أيضًا، ولا يحذف شيئًا.
+drop function if exists public.admin_update_account(uuid, text, boolean, boolean, boolean, boolean);
 create or replace function public.admin_update_account(p_user uuid, p_name text, p_active boolean,
-  p_sessions boolean, p_grade boolean, p_certs boolean) returns void
+  p_sessions boolean, p_slots int[], p_certs boolean) returns void
 language plpgsql volatile security definer set search_path = public as $$
 declare t record;
+        sl smallint[] := (select coalesce(array_agg(distinct x::smallint order by x::smallint), '{}') from unnest(coalesce(p_slots, '{}')) x where x between 1 and 3);
 begin
   if not public.is_admin() then raise exception 'للحساب الرئيسي فقط'; end if;
   select * into t from public.examiners where user_id = p_user;
@@ -527,7 +543,8 @@ begin
     return;
   end if;
   update public.examiners set display_name = coalesce(nullif(btrim(p_name), ''), display_name), active = coalesce(p_active, active),
-         can_sessions = coalesce(p_sessions, false), can_grade = coalesce(p_grade, false), can_certs = coalesce(p_certs, false)
+         can_sessions = coalesce(p_sessions, false), can_grade = coalesce(array_length(sl, 1), 0) > 0, grade_slots = sl,
+         can_certs = coalesce(p_certs, false)
    where user_id = p_user;
   update auth.users set banned_until = case when coalesce(p_active, true) then null else now() + interval '100 years' end where id = p_user;
   if not coalesce(p_active, true) then   -- إنهاء جلسات الدخول المفتوحة
@@ -535,8 +552,8 @@ begin
     if to_regclass('auth.sessions') is not null then execute 'delete from auth.sessions where user_id = $1' using p_user; end if;
   end if;
 end $$;
-revoke all on function public.admin_update_account(uuid, text, boolean, boolean, boolean, boolean) from public, anon;
-grant execute on function public.admin_update_account(uuid, text, boolean, boolean, boolean, boolean) to authenticated;
+revoke all on function public.admin_update_account(uuid, text, boolean, boolean, int[], boolean) from public, anon;
+grant execute on function public.admin_update_account(uuid, text, boolean, boolean, int[], boolean) to authenticated;
 
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users

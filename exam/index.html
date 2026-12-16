@@ -309,7 +309,10 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
         </div>
         <div class="perms">
           <label><input type="checkbox" id="acS"> إدارة جلسات الاختبار</label>
-          <label><input type="checkbox" id="acG"> إدخال درجته وتعديلها في خانته</label>
+          <span style="font-weight:700">يكتب في خانة:</span>
+          <label><input type="checkbox" id="acG1"> المختبِر</label>
+          <label><input type="checkbox" id="acG2"> لجنة ١</label>
+          <label><input type="checkbox" id="acG3"> لجنة ٢</label>
           <label><input type="checkbox" id="acC"> إصدار الشهادات</label>
         </div>
         <div style="margin-top:12px"><button class="btn solid">إنشاء الحساب</button> <span id="acMsg" class="muted"></span></div>
@@ -458,7 +461,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <div><label class="f" for="rl2">عضو اللجنة الأول (لجنة ١)</label><select id="rl2"></select></div>
     <div><label class="f" for="rl3">عضو اللجنة الثاني (لجنة ٢)</label><select id="rl3"></select></div>
   </div>
-  <p class="muted" style="margin:8px 0 0">كل واحد يُدخل درجته في خانته وحدها من جهازه، ولا يستطيع تعديل درجة غيره.</p>
+  <p class="muted" style="margin:8px 0 0">التعيين اختياري: الخانة «المفتوحة» يكتب فيها أي حساب له هذه الخانة، ومن حفظ فيها أولًا لا يعدّل غيرُه درجتَه. والخانة المعيَّنة لا يكتب فيها إلا صاحبها.</p>
   <h3 style="margin:16px 0 0;font-size:17px">الدروس الداخلة في الاختبار</h3>
   <div class="row"><button type="button" class="btn" id="rlAll">تحديد الكل</button><button type="button" class="btn" id="rlNone">إلغاء الكل</button></div>
   <div class="roles-grid" id="rlLessons"></div>
@@ -543,7 +546,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=255c8eed"></script>
+<script src="api.js?v=a77db33f"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=6bff0244"></script>
 <script src="../lessons.js?v=9e08f266"></script>
@@ -564,13 +567,16 @@ let api = null, me = null, students = [], allStudents = [], riwayat = [], settin
 const can = p => !!(me && me.can && me.can[p]);
 const accName = id => { const a = accounts.find(x => x.user_id === id); return a ? (a.display_name || a.login || "") : ""; };
 const testerOf = s => s ? (s.tester_id || s.examiner_id) : null;
-const slotOwner = (s, k) => !s ? null : k === 1 ? testerOf(s) : k === 2 ? s.c1_id : s.c2_id;
+const slotOwner = (s, k) => !s ? null : k === 1 ? s.tester_id : k === 2 ? s.c1_id : s.c2_id;   // المعيَّن لهذه الخانة في الاختبار، أو فارغ = مفتوحة
 const SLOT_NAMES = { 1: "المختبِر", 2: "لجنة ١", 3: "لجنة ٢" };
 const fmtN = v => v == null || isNaN(v) ? "" : String(Math.round(+v * 100) / 100);
 const lessonName = n => ((window.TAHAJJI_LESSONS || []).find(L => L.n === +n) || {}).name || ("الدرس " + n);
 let S = null;              // الجلسة الحالية
 let gradesNow = [], dirty = {}, followOn = false;   // درجات الخانات الثلاث لهذه الجلسة
-const mySlot = () => S && can("grade") ? ([1, 2, 3].find(k => slotOwner(S, k) === me.id) || 0) : 0;
+const mySlots = () => (me && me.slots) || [];
+/* يكتب في الخانة إن كانت من خاناته، ولم تُعيَّن لغيره، ولم يحفظ فيها غيره */
+function canEdit(k, n) { if (!S || !mySlots().includes(k)) return false; const o = slotOwner(S, k); if (o) return o === me.id; const by = byFor(n)[k]; return !by || by === me.id; }
+const slotsText = sl => sl.length === 3 ? "كل الخانات" : sl.map(k => SLOT_NAMES[k]).join("، ");
 const isRunner = () => !!S && can("sessions") && testerOf(S) === me.id;   // من يعلّم المربعات ويتحكم بشاشة الطالب
 let marks = {};            // lesson -> Set(g)
 let curPage = null, ctl = null, lastTap = -1, shown = false;
@@ -611,7 +617,7 @@ function show(v) {
 }
 const VIEWS_ALL = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 const curView = () => VIEWS_ALL.find(v => !$(v).classList.contains("hidden"));
-function permSummary(m) { if (!m) return ""; if (m.isAdmin) return "الحساب الرئيسي"; const t = [m.can.sessions && "إدارة الجلسات", m.can.grade && "الدرجات", m.can.certs && "الشهادات"].filter(Boolean); return t.length ? t.join("، ") : "عرض فقط"; }
+function permSummary(m) { if (!m) return ""; if (m.isAdmin) return "الحساب الرئيسي"; const t = [m.can.sessions && "إدارة الجلسات", m.slots.length && "يكتب في: " + slotsText(m.slots), m.can.certs && "الشهادات"].filter(Boolean); return t.length ? t.join("، ") : "عرض فقط"; }
 /* تغيّرت صلاحيات الحساب وهو مفتوح: يُعاد رسم ما يراه فورًا */
 function applyPerms() {
   $("meName").textContent = (me.name || me.email) + " • " + permSummary(me);
@@ -622,7 +628,7 @@ function applyPerms() {
   if (v === "vStart") onPick(); else if (v === "vWritten") renderWritten(); else if (v === "vRecords") renderRecords(); else if (v === "vCerts") renderCerts();
 }
 /* فحص الحساب كل بضع ثوانٍ: إن عُطّل يتوقف فورًا، وإن تغيّرت صلاحياته تسري مباشرة */
-const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.can.grade, m.can.certs, m.name].join("|") : "-";
+const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.slots.join(","), m.can.certs, m.name].join("|") : "-";
 let checking = false;
 async function checkMe() {
   if (!me || !api || checking) return; checking = true;
@@ -708,7 +714,7 @@ $("bAdmin").onclick = () => { show("vAdmin"); renderAdmin(); };
 
 /* ───── بدء أو استئناف ───── */
 $("sStudent").onchange = onPick; $("sRiwaya").onchange = onPick;
-const rolesLine = x => [1, 2, 3].map(k => SLOT_NAMES[k] + ": " + (accName(slotOwner(x, k)) || "لم يُعيَّن")).join(" • ");
+const rolesLine = x => [1, 2, 3].map(k => SLOT_NAMES[k] + ": " + (accName(slotOwner(x, k)) || "مفتوحة")).join(" • ");
 async function onPick() {
   $("bNew").classList.toggle("hidden", !can("sessions"));
   const s = $("sStudent").value, r = $("sRiwaya").value;
@@ -764,12 +770,12 @@ async function openSession(id) {
 /* ما يظهر في شاشة الاختبار بحسب دور الحساب وصلاحياته */
 function applyExamPerms() {
   if (!S) return;
-  const run = isRunner(), k = mySlot();
+  const run = isRunner(), sl = mySlots();
   ["bShow", "bMulti", "bClearMulti", "bStudentScreen", "scrPill", "bClearZ"].forEach(id => $(id).classList.toggle("hidden", !run));
   $("bFinish").classList.toggle("hidden", !can("sessions"));
   $("bRoles").classList.toggle("hidden", !me.isAdmin);
   $("roPill").classList.toggle("hidden", run);
-  $("roPill").querySelector(".txt").textContent = k ? SLOT_NAMES[k] + " — تُدخل درجتك فقط" : "عرض فقط";
+  $("roPill").querySelector(".txt").textContent = sl.length ? "تكتب في: " + slotsText(sl) : "عرض فقط";
   $("followWrap").classList.toggle("hidden", run);
   renderLessonGrade(); renderLessonBar();
 }
@@ -820,53 +826,63 @@ async function loadPage(file) {
 const lessonMax = n => { const m = settings && settings.lesson_max ? settings.lesson_max[n] : null; return m == null || m === "" ? null : +m; };
 function curLessonN() { const p = PAGES.find(x => x.file === curPage); return p ? p.lesson.n : null; }
 function gradesFor(n) { const o = {}; gradesNow.filter(g => +g.lesson === +n).forEach(g => o[g.slot] = +g.score); return o; }
+function byFor(n) { const o = {}; gradesNow.filter(g => +g.lesson === +n).forEach(g => o[g.slot] = g.by_user); return o; }
+const slotLabel = (s, k, n) => { const o = slotOwner(s, k); if (o) return accName(o) || "—"; const by = n != null && s === S ? byFor(n)[k] : null; return by ? accName(by) || "—" : "مفتوحة"; };
 const inExam = n => !!S && window.ExamApi.includedLessons(S, (settings && settings.lesson_max) || {}).includes(+n);
 const setMsg = (cls, t) => { $("lgMsg").className = cls; $("lgMsg").textContent = t; };
 function renderLessonGrade(fromPoll) {
   if (!S) return;
   const n = curLessonN(), mx = lessonMax(n), L = (PAGES.find(x => x.file === curPage) || {}).lesson || {};
-  const inc = inExam(n), mine = mySlot(), have = gradesFor(n);
+  const inc = inExam(n), have = gradesFor(n), ed = [1, 2, 3].filter(k => canEdit(k, n));
   $("lgLabel").textContent = "درجة " + (L.name || "الدرس") + (mx != null ? " (من " + fmtN(mx) + ")" : "") + ":";
   const canSet = mx == null && me && me.isAdmin;
   $("lgSet").classList.toggle("hidden", !canSet);
   [1, 2, 3].forEach(k => {
-    const inp = $("sv" + k), owner = slotOwner(S, k), editable = k === mine && mx != null && inc;
-    $("sn" + k).textContent = owner ? (accName(owner) || "—") : "لم يُعيَّن";
-    $("slot" + k).classList.toggle("mine", k === mine);
+    const inp = $("sv" + k), editable = ed.includes(k) && mx != null && inc;
+    $("sn" + k).textContent = slotLabel(S, k, n);
+    $("slot" + k).classList.toggle("mine", editable);
     inp.readOnly = !editable; inp.disabled = mx == null || !inc;
     inp.placeholder = editable ? "درجتك" : "—";
-    if (!(editable && (dirty[n] || (fromPoll && document.activeElement === inp)))) inp.value = have[k] != null ? fmtN(have[k]) : "";
+    if (!(editable && (dirty[n + ":" + k] || (fromPoll && document.activeElement === inp)))) inp.value = have[k] != null ? fmtN(have[k]) : "";
   });
-  $("bSaveGrade").classList.toggle("hidden", !(mine && mx != null && inc));
+  $("bSaveGrade").classList.toggle("hidden", !(ed.length && mx != null && inc));
   const done = [1, 2, 3].every(k => have[k] != null);
   $("avgBox").classList.toggle("wait", !(inc && done));
   $("lgAvg").textContent = !inc || mx == null ? "—" : done ? fmtN((have[1] + have[2] + have[3]) / 3) : "بانتظار استكمال الدرجات";
-  $("avgBox").title = inc && !done ? "ينقص: " + [1, 2, 3].filter(k => have[k] == null).map(k => SLOT_NAMES[k] + (accName(slotOwner(S, k)) ? " (" + accName(slotOwner(S, k)) + ")" : "")).join("، ") : "";
+  $("avgBox").title = inc && !done ? "ينقص: " + [1, 2, 3].filter(k => have[k] == null).map(k => SLOT_NAMES[k] + " (" + slotLabel(S, k, n) + ")").join("، ") : "";
   if (mx == null) setMsg("bad", canSet ? "" : "لم تُحدَّد الدرجة الكاملة لهذا الدرس بعد — يحددها الحساب الرئيسي");
   else if (!inc) setMsg("bad", "هذا الدرس ليس من دروس هذا الاختبار");
   else if (!fromPoll && !$("lgMsg").dataset.keep) setMsg("", "");
 }
 /* حفظ الدرجة: كلٌّ في خانته وحدها، والخادم يرفض غيرها */
 async function saveMyGrade() {
-  const n = curLessonN(), mx = lessonMax(n), k = mySlot(); if (!S || !k || mx == null) return;
-  const raw = $("sv" + k).value.trim(), v = raw === "" ? null : num(raw), have = gradesFor(n);
-  if (v !== null && (isNaN(v) || v < 0 || v > mx)) { setMsg("bad", "الدرجة بين 0 و" + fmtN(mx)); return; }
-  if (v === null && have[k] == null) { setMsg("bad", "اكتب درجتك أولًا"); return; }
+  const n = curLessonN(), mx = lessonMax(n); if (!S || mx == null) return;
+  const have = gradesFor(n), list = [];
+  for (const k of [1, 2, 3].filter(k => canEdit(k, n))) {
+    const raw = $("sv" + k).value.trim(), v = raw === "" ? null : num(raw);
+    if (v !== null && (isNaN(v) || v < 0 || v > mx)) { setMsg("bad", SLOT_NAMES[k] + ": الدرجة بين 0 و" + fmtN(mx)); return; }
+    if ((v === null && have[k] == null) || v === have[k]) continue;   // لم تتغير
+    list.push([k, v]);
+  }
+  if (!list.length) { setMsg("bad", [1, 2, 3].some(k => canEdit(k, n) && have[k] == null) ? "اكتب درجتك أولًا" : "لا تغيير لحفظه"); return; }
   $("bSaveGrade").disabled = true; setMsg("", "جارٍ الحفظ…");
   try {
-    await api.saveLessonGrade(S.id, n, k, v);
-    gradesNow = gradesNow.filter(g => !(+g.lesson === n && g.slot === k));
-    if (v !== null) gradesNow.push({ lesson: n, slot: k, score: v, by_user: me.id });
-    dirty[n] = false; renderLessonGrade(); renderLessonBar();
-    setMsg("ok", v === null ? "مُسحت درجتك" : "✓ حُفظت درجتك");
+    for (const [k, v] of list) {
+      await api.saveLessonGrade(S.id, n, k, v);
+      gradesNow = gradesNow.filter(g => !(+g.lesson === n && g.slot === k));
+      if (v !== null) gradesNow.push({ lesson: n, slot: k, score: v, by_user: me.id });
+      dirty[n + ":" + k] = false;
+    }
+    renderLessonGrade(); renderLessonBar();
+    setMsg("ok", list.every(x => x[1] === null) ? "مُسحت درجتك" : "✓ حُفظت " + (list.length > 1 ? "الدرجات" : "درجتك"));
     pollExam();
-  } catch (e) { setMsg("bad", "لم تُحفظ: " + e.message); }
+  } catch (e) { setMsg("bad", "لم تُحفظ: " + e.message); pollExam(); }
   finally { $("bSaveGrade").disabled = false; }
 }
 $("bSaveGrade").onclick = saveMyGrade;
 [1, 2, 3].forEach(k => {
-  $("sv" + k).addEventListener("input", () => { if (k === mySlot()) { dirty[curLessonN()] = true; setMsg("", "اضغط «حفظ الدرجة»"); } });
-  $("sv" + k).addEventListener("keydown", e => { if (e.key === "Enter" && k === mySlot()) { e.preventDefault(); saveMyGrade(); } });
+  $("sv" + k).addEventListener("input", () => { if (canEdit(k, curLessonN())) { dirty[curLessonN() + ":" + k] = true; setMsg("", "اضغط «حفظ الدرجة»"); } });
+  $("sv" + k).addEventListener("keydown", e => { if (e.key === "Enter" && canEdit(k, curLessonN())) { e.preventDefault(); saveMyGrade(); } });
 });
 /* متابعة الجلسة من كل الأجهزة: درجات الأعضاء، والأدوار، وموضع المختبِر */
 let polling = false;
@@ -898,7 +914,7 @@ async function setLessonMax(all) {
   const lm = Object.assign({}, (settings && settings.lesson_max) || {});
   if (all) (window.TAHAJJI_LESSONS || []).forEach(L => { if (lm[L.n] == null || lm[L.n] === "") lm[L.n] = v; });
   else lm[curLessonN()] = v;
-  try { await api.saveSettings({ lesson_max: lm }); settings = await api.getSettings(); $("lgSetIn").value = ""; renderLessonGrade(); renderLessonBar(); setMsg("ok", "✓ حُددت الدرجة الكاملة"); if (mySlot()) $("sv" + mySlot()).focus(); }
+  try { await api.saveSettings({ lesson_max: lm }); settings = await api.getSettings(); $("lgSetIn").value = ""; renderLessonGrade(); renderLessonBar(); setMsg("ok", "✓ حُددت الدرجة الكاملة"); const k = [1, 2, 3].find(x => canEdit(x, curLessonN())); if (k) $("sv" + k).focus(); }
   catch (e) { $("lgMsg").className = "bad"; $("lgMsg").textContent = "لم تُحفظ: " + e.message; }
 }
 $("bLgOne").onclick = () => setLessonMax(false);
@@ -981,10 +997,11 @@ addEventListener("keydown", e => { if (e.key === "Escape" && shown) closeWord();
 /* تعيين المختبِر واللجنة ودروس الاختبار (للحساب الرئيسي) */
 function openRoles() {
   if (!S || !me.isAdmin) return;
-  const opts = sel => '<option value="">— لم يُعيَّن —</option>' + accounts.filter(a => a.active !== false || a.user_id === sel).map(a =>
+  const sl = a => a.is_admin ? [1, 2, 3] : Array.isArray(a.grade_slots) ? a.grade_slots.map(Number) : a.can_grade ? [1, 2, 3] : [];
+  const opts = (sel, k) => '<option value="">— مفتوحة لكل من له هذه الخانة —</option>' + accounts.filter(a => a.active !== false || a.user_id === sel).map(a =>
     '<option value="' + esc(a.user_id) + '"' + (a.user_id === sel ? " selected" : "") + ">" + esc(a.display_name || a.login || "") +
-    (a.active === false ? " (معطّل)" : a.is_admin || a.can_grade ? "" : " (بلا صلاحية الدرجات)") + "</option>").join("");
-  $("rl1").innerHTML = opts(testerOf(S)); $("rl2").innerHTML = opts(S.c1_id); $("rl3").innerHTML = opts(S.c2_id);
+    (a.active === false ? " (معطّل)" : sl(a).includes(k) ? "" : " (لا يكتب في هذه الخانة)") + "</option>").join("");
+  $("rl1").innerHTML = opts(S.tester_id, 1); $("rl2").innerHTML = opts(S.c1_id, 2); $("rl3").innerHTML = opts(S.c2_id, 3);
   const inc = window.ExamApi.includedLessons(S, settings.lesson_max || {});
   $("rlLessons").innerHTML = (window.TAHAJJI_LESSONS || []).map(L => { const mx = lessonMax(L.n);
     return '<label><input type="checkbox" data-n="' + L.n + '"' + (inc.includes(L.n) ? " checked" : "") + (mx == null ? " disabled" : "") + "> " + esc(L.name) + (mx == null ? ' <span class="muted">(بلا درجة كاملة)</span>' : ' <span class="muted">من ' + fmtN(mx) + "</span>") + "</label>"; }).join("");
@@ -995,9 +1012,10 @@ $("bRoles").onclick = openRoles;
 $("rlCancel").onclick = () => $("mRoles").classList.add("hidden");
 $("rlAll").onclick = () => $("rlLessons").querySelectorAll("input:not([disabled])").forEach(i => i.checked = true);
 $("rlNone").onclick = () => $("rlLessons").querySelectorAll("input").forEach(i => i.checked = false);
+const sl = a => a.is_admin ? [1, 2, 3] : Array.isArray(a.grade_slots) ? a.grade_slots.map(Number) : a.can_grade ? [1, 2, 3] : [];
 $("rlSave").onclick = async () => {
   const t = $("rl1").value || null, a = $("rl2").value || null, b = $("rl3").value || null;
-  const ids = [t || S.examiner_id, a, b].filter(Boolean);
+  const ids = [t, a, b].filter(Boolean);
   if (new Set(ids).size !== ids.length) { $("rlErr").textContent = "لا يشغل شخص واحد دورين في الاختبار نفسه."; return; }
   const picked = Array.from($("rlLessons").querySelectorAll("input:checked")).map(i => +i.dataset.n);
   if (!picked.length) { $("rlErr").textContent = "اختر درسًا واحدًا على الأقل."; return; }
@@ -1008,6 +1026,8 @@ $("rlSave").onclick = async () => {
     await api.updateSession(S.id, { tester_id: t, c1_id: a, c2_id: b, lessons });
     Object.assign(S, { tester_id: t, c1_id: a, c2_id: b, lessons });
     $("mRoles").classList.add("hidden"); followOn = !isRunner(); $("followCb").checked = followOn; applyExamPerms();
+    const bad = [[t, 1], [a, 2], [b, 3]].filter(([id, k]) => { const x = accounts.find(y => y.user_id === id); return x && !sl(x).includes(k); }).map(([id, k]) => accName(id) + " ← " + SLOT_NAMES[k]);
+    if (bad.length) alert("تنبيه: هؤلاء لا يكتبون في الخانة المعيَّنة لهم (عدّل خاناتهم من «الإعدادات»):\n" + bad.join("\n"));
     const who = accounts.find(x => x.user_id === testerOf(S));
     if (who && !(who.is_admin || who.can_sessions)) alert("تنبيه: المختبِر ليس له صلاحية «إدارة جلسات الاختبار»، فلن يستطيع تعليم المربعات ولا التحكم بشاشة الطالب.");
   } catch (e) { $("rlErr").textContent = "لم يُحفظ: " + e.message; }
@@ -1073,7 +1093,7 @@ async function openGrades(sess) {
   $("gBreak").textContent = legacy ? "نتيجة سابقة قبل الخانات الثلاث؛ يُعدَّل فيها الكتابي فقط." :
     c.lessons.map(L => lessonName(L) + ": " + (c.scores[L] != null ? fmtN(c.scores[L]) : "—")).join(" • ");
   $("gMiss").innerHTML = !legacy && c.missing.length ? "لا تُعتمد النتيجة ولا تصدر الشهادة حتى تكتمل الدرجات. ينقص:<br>" +
-    c.missing.map(m => "• " + esc(lessonName(m.lesson)) + ": " + (m.nomax ? "لم تُحدَّد درجته الكاملة" : m.slots.map(k => esc(SLOT_NAMES[k] + (accName(slotOwner(target, k)) ? " (" + accName(slotOwner(target, k)) + ")" : " (لم يُعيَّن)"))).join("، "))).join("<br>")
+    c.missing.map(m => "• " + esc(lessonName(m.lesson)) + ": " + (m.nomax ? "لم تُحدَّد درجته الكاملة" : m.slots.map(k => esc(SLOT_NAMES[k] + " (" + (accName(slotOwner(target, k)) || "مفتوحة") + ")")).join("، "))).join("<br>")
     : !legacy && !c.lessons.length ? "لم تُحدَّد دروس الاختبار ولا درجاتها الكاملة." : legacy && !me.isAdmin ? "تعديل النتائج السابقة للحساب الرئيسي فقط." : "";
   $("gErr").textContent = ""; $("gSave").disabled = !ok;
   box.classList.remove("hidden"); calcTotal(); if (ok) setTimeout(() => $("gW").focus(), 50);
@@ -1486,24 +1506,25 @@ adminDo("fLessons", async () => { const lm = {}; let bad = false;
   if (bad) throw new Error("درجة الدرس يجب أن تكون أكبر من صفر"); await api.saveSettings({ lesson_max: lm }); settings = await api.getSettings(); $("aLMsg").textContent = "حُفظ ✓"; });
 /* ───── الإعدادات: حسابات اللجنة ───── */
 $("bSettings").onclick = () => { show("vSettings"); renderSettings(); };
-const permBoxes = (a, dis) => ["sessions", "grade", "certs"].map(p => '<label><input type="checkbox" data-p="' + p + '"' + (a["can_" + p] ? " checked" : "") + (dis ? " disabled" : "") + "> " +
-  { sessions: "إدارة جلسات الاختبار", grade: "إدخال درجته في خانته", certs: "إصدار الشهادات" }[p] + "</label>").join("");
+const permBoxes = a => '<label><input type="checkbox" data-p="sessions"' + (a.can_sessions ? " checked" : "") + "> إدارة جلسات الاختبار</label>" +
+  '<span style="font-weight:700">يكتب في خانة:</span>' + [1, 2, 3].map(k => '<label><input type="checkbox" data-slot="' + k + '"' + (sl(a).includes(k) ? " checked" : "") + "> " + SLOT_NAMES[k] + "</label>").join("") +
+  '<label><input type="checkbox" data-p="certs"' + (a.can_certs ? " checked" : "") + "> إصدار الشهادات</label>";
 async function renderSettings() {
   $("accErr").textContent = "";
   try { accounts = await api.listExaminers(); } catch (e) { $("accErr").textContent = e.message; return; }
   const box = $("accList"); box.innerHTML = "";
   accounts.slice().sort((x, y) => (y.is_admin - x.is_admin) || String(x.created_at || "").localeCompare(String(y.created_at || ""))).forEach(a => {
     const d = document.createElement("div"); d.className = "item acc";
-    const off = a.active === false, perms = [a.can_sessions && "إدارة الجلسات", a.can_grade && "الدرجات", a.can_certs && "الشهادات"].filter(Boolean);
+    const off = a.active === false, perms = [a.can_sessions && "إدارة الجلسات", sl(a).length && "يكتب في: " + slotsText(sl(a)), a.can_certs && "الشهادات"].filter(Boolean);
     const g = document.createElement("div"); g.className = "grow";
     g.innerHTML = "<b>" + esc(a.display_name || a.login || "") + "</b> " + (a.is_admin ? '<span class="tag main">الحساب الرئيسي</span>' : off ? '<span class="tag off">معطّل</span>' : '<span class="tag graded">مفعّل</span>') +
       '<div class="muted">اسم الدخول: ' + esc(a.login || "—") + (a.is_admin ? " • كل الصلاحيات" : " • " + (perms.length ? perms.join("، ") : "عرض فقط")) + "</div>" +
-      (a.is_admin ? "" : '<div class="perms">' + permBoxes(a, false) + "</div>");
+      (a.is_admin ? "" : '<div class="perms">' + permBoxes(a) + "</div>");
     d.appendChild(g);
     if (!a.is_admin) {
       const bar = document.createElement("div"); bar.className = "row"; bar.style.cssText = "margin:0;flex:0 0 auto";
       const mk = (t, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + cls; b.textContent = t; b.onclick = fn; bar.appendChild(b); return b; };
-      const perm = () => { const o = {}; g.querySelectorAll("input[data-p]").forEach(i => o[i.dataset.p] = i.checked); return o; };
+      const perm = () => { const o = { slots: [] }; g.querySelectorAll("input[data-p]").forEach(i => o[i.dataset.p] = i.checked); g.querySelectorAll("input[data-slot]:checked").forEach(i => o.slots.push(+i.dataset.slot)); return o; };
       const run = async (b, fn, done) => { b.disabled = true; $("accErr").textContent = ""; try { await fn(); if (done) alert(done); await renderSettings(); } catch (e) { $("accErr").textContent = (a.display_name || a.login) + ": " + e.message; b.disabled = false; } };
       const bs = mk("حفظ الصلاحيات", "solid", () => run(bs, () => api.updateAccount(a.user_id, null, !off, perm())));
       const bp = mk("كلمة مرور جديدة", "", () => {
@@ -1513,7 +1534,7 @@ async function renderSettings() {
       });
       const bt = mk(off ? "تفعيل" : "تعطيل", off ? "" : "red", () => {
         if (!off && !confirm("تعطيل حساب " + (a.display_name || a.login) + "؟ يتوقف دخوله فورًا، وتبقى الدرجات التي حفظها.")) return;
-        run(bt, () => api.updateAccount(a.user_id, null, off, { sessions: a.can_sessions, grade: a.can_grade, certs: a.can_certs }));
+        run(bt, () => api.updateAccount(a.user_id, null, off, { sessions: a.can_sessions, slots: sl(a), certs: a.can_certs }));
       });
       d.appendChild(bar);
     }
@@ -1528,8 +1549,8 @@ $("fAcc").addEventListener("submit", async e => {
   if (accounts.some(a => (a.login || "") === login)) { msg.className = "err-msg"; msg.textContent = "اسم الدخول مستخدم لحساب آخر"; return; }
   const btn = $("fAcc").querySelector("button"); btn.disabled = true;
   try {
-    await api.createAccount(loginEmail(login), login, name, pw, { sessions: $("acS").checked, grade: $("acG").checked, certs: $("acC").checked });
-    ["acLogin", "acName", "acPw"].forEach(id => $(id).value = ""); ["acS", "acG", "acC"].forEach(id => $(id).checked = false);
+    await api.createAccount(loginEmail(login), login, name, pw, { sessions: $("acS").checked, slots: [1, 2, 3].filter(k => $("acG" + k).checked), certs: $("acC").checked });
+    ["acLogin", "acName", "acPw"].forEach(id => $(id).value = ""); ["acS", "acG1", "acG2", "acG3", "acC"].forEach(id => $(id).checked = false);
     msg.className = "ok"; msg.textContent = "أُنشئ حساب «" + login + "». أعطِ العضو اسم الدخول وكلمة المرور؛ لن تظهر كلمة المرور هنا بعد الآن.";
     await renderSettings();
   } catch (err) { msg.className = "err-msg"; msg.textContent = "لم يُنشأ: " + err.message; }

@@ -33,8 +33,9 @@
 
   function userOf(id, email, ex) {
     const active = !!ex && ex.active !== false, admin = active && !!ex.is_admin;
-    return { id, email, name: ex ? ex.display_name : "", login: ex ? ex.login || "" : "", isExaminer: active, isAdmin: admin,
-      can: { sessions: admin || (active && !!ex.can_sessions), grade: admin || (active && !!ex.can_grade), certs: admin || (active && !!ex.can_certs) } };
+    const slots = admin ? [1, 2, 3] : !active ? [] : (Array.isArray(ex.grade_slots) ? ex.grade_slots : ex.can_grade ? [1, 2, 3] : []).map(Number);
+    return { id, email, name: ex ? ex.display_name : "", login: ex ? ex.login || "" : "", isExaminer: active, isAdmin: admin, slots,
+      can: { sessions: admin || (active && !!ex.can_sessions), grade: slots.length > 0, certs: admin || (active && !!ex.can_certs) } };
   }
 
   /* ───────────── Supabase ───────────── */
@@ -86,11 +87,11 @@
       /* حسابات اللجنة (للحساب الرئيسي؛ والخادم يتحقق) */
       async createAccount(email, login, name, password, perm) {
         return ok(await sb.rpc("admin_create_account", { p_email: email, p_login: login, p_name: name || "", p_password: password,
-          p_sessions: !!perm.sessions, p_grade: !!perm.grade, p_certs: !!perm.certs }));
+          p_sessions: !!perm.sessions, p_slots: perm.slots || [], p_certs: !!perm.certs }));
       },
       async updateAccount(userId, name, active, perm) {
         ok(await sb.rpc("admin_update_account", { p_user: userId, p_name: name || null, p_active: !!active,
-          p_sessions: !!perm.sessions, p_grade: !!perm.grade, p_certs: !!perm.certs }));
+          p_sessions: !!perm.sessions, p_slots: perm.slots || [], p_certs: !!perm.certs }));
       },
       async setPassword(userId, password) { ok(await sb.rpc("admin_set_password", { p_user: userId, p_password: password })); },
       async listSessions(filter) {
@@ -128,7 +129,7 @@
           return r.length ? "cleared" : "none";
         }
         const r = await sb.from("lesson_grades").upsert({ session_id: sessionId, lesson, slot, score }, { onConflict: "session_id,lesson,slot" }).select("slot");
-        if (r.error && /row-level security|42501/i.test((r.error.code || "") + " " + r.error.message)) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة");
+        if (r.error && /row-level security|42501/i.test((r.error.code || "") + " " + r.error.message)) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة، أو حفظ فيها عضو آخر");
         if (r.error && /lesson_grades|PGRST205|schema cache/i.test(r.error.message) && /exist|find/i.test(r.error.message)) throw new Error("قاعدة البيانات لم تُحدَّث بعد: شغّل ملف «تحديث_حسابات_اللجنة.sql» في Supabase ← SQL Editor");
         ok(r); return "saved";
       },
@@ -198,10 +199,12 @@
     const wait = () => new Promise(r => setTimeout(r, 40));
     const cur = () => { try { return sessionStorage.getItem("exam-mock-user"); } catch (e) { return null; } };
     function need() { const d = load(); const u = d.users.find(x => x.id === cur() && x.active !== false); if (!u) throw new Error("غير مسجّل أو الحساب معطّل"); return { d, u }; }
-    const exOf = u => ({ display_name: u.name, login: u.login, is_admin: !!u.admin, active: u.active !== false, can_sessions: !!u.can_sessions, can_grade: !!u.can_grade, can_certs: !!u.can_certs });
+    const slotsOf = u => u.admin ? [1, 2, 3] : Array.isArray(u.grade_slots) ? u.grade_slots : u.can_grade ? [1, 2, 3] : [];
+    const exOf = u => ({ display_name: u.name, login: u.login, is_admin: !!u.admin, active: u.active !== false, can_sessions: !!u.can_sessions, can_grade: slotsOf(u).length > 0, grade_slots: slotsOf(u), can_certs: !!u.can_certs });
+    const cleanSlots = a => Array.from(new Set((a || []).map(Number).filter(k => k >= 1 && k <= 3))).sort();
     const can = (u, p) => u.active !== false && (u.admin || !!u["can_" + p]);
     const must = (u, p, msg) => { if (!can(u, p)) throw new Error(msg || "ليست لك هذه الصلاحية"); };
-    const slotUser = (s, k) => k === 1 ? (s.tester_id || s.examiner_id) : k === 2 ? s.c1_id : s.c2_id;
+    const slotUser = (s, k) => k === 1 ? s.tester_id : k === 2 ? s.c1_id : s.c2_id;   // فارغ = مفتوحة لمن له هذه الخانة
     const lmOf = d => d.settings.lesson_max || {};
     function recalc(d, s) { if (s.status !== "graded") return; const c = computeOral(s, d.grades.filter(g => g.session_id === s.id), lmOf(d)); if (c.complete) Object.assign(s, { oral: c.oral, oral_max: c.oral_max, lesson_scores: c.scores }); }
     return {
@@ -223,11 +226,12 @@
       async createAccount(email, login, name, pw, perm) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط");
         if (!String(login || "").trim()) throw new Error("اكتب اسم الدخول"); if (String(pw || "").length < 6) throw new Error("كلمة المرور 6 أحرف أو أرقام على الأقل");
         if (d.users.some(x => x.email === email)) throw new Error("اسم الدخول مستخدم لحساب آخر");
-        const nu = { id: uid(), email, pw, login: login.trim(), name: (name || "").trim() || login.trim(), admin: false, active: true, can_sessions: !!perm.sessions, can_grade: !!perm.grade, can_certs: !!perm.certs, created_at: new Date().toISOString() };
+        const sl = cleanSlots(perm.slots);
+        const nu = { id: uid(), email, pw, login: login.trim(), name: (name || "").trim() || login.trim(), admin: false, active: true, can_sessions: !!perm.sessions, can_grade: sl.length > 0, grade_slots: sl, can_certs: !!perm.certs, created_at: new Date().toISOString() };
         d.users.push(nu); save(d); return nu.id; },
       async updateAccount(id, name, active, perm) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); const t = d.users.find(x => x.id === id); if (!t) throw new Error("الحساب غير موجود");
         if (t.admin) { if (!active) throw new Error("لا يمكن تعطيل الحساب الرئيسي"); if (name) t.name = name; save(d); return; }
-        Object.assign(t, { name: name || t.name, active: !!active, can_sessions: !!perm.sessions, can_grade: !!perm.grade, can_certs: !!perm.certs }); save(d); },
+        const sl = cleanSlots(perm.slots); Object.assign(t, { name: name || t.name, active: !!active, can_sessions: !!perm.sessions, can_grade: sl.length > 0, grade_slots: sl, can_certs: !!perm.certs }); save(d); },
       async setPassword(id, pw) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); if (String(pw || "").length < 6) throw new Error("كلمة المرور 6 أحرف أو أرقام على الأقل"); d.users.find(x => x.id === id).pw = pw; save(d); },
       async addExaminer(email, name, isAdmin) { const { d } = need(); d.users.push({ id: uid(), email, pw: "test", name, admin: !!isAdmin }); save(d); },
       async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
@@ -253,8 +257,10 @@
       },
       async listLessonGrades(sid) { await wait(); return need().d.grades.filter(g => g.session_id === sid).map(g => Object.assign({}, g)); },
       async saveLessonGrade(sid, lesson, slot, score) { await wait(); if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); const s = d.sessions.find(x => x.id === sid);
-        if (!(can(u, "grade") && s && slotUser(s, slot) === u.id)) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة");
+        const owner = s ? slotUser(s, slot) : null;
+        if (!(u.active !== false && s && slotsOf(u).includes(slot) && (!owner || owner === u.id))) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة");
         const i = d.grades.findIndex(g => g.session_id === sid && g.lesson === lesson && g.slot === slot);
+        if (i >= 0 && d.grades[i].by_user !== u.id && owner !== u.id) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة، أو حفظ فيها عضو آخر");
         if (score == null) { if (s.status !== "open") throw new Error("لا تُمسح درجة بعد اعتماد النتيجة"); if (i >= 0) { d.grades.splice(i, 1); save(d); return "cleared"; } return "none"; }
         const mx = maxOf(lmOf(d), lesson); if (mx == null) throw new Error("لم تُحدَّد الدرجة الكاملة للدرس " + lesson + " بعد");
         if (score < 0 || score > mx) throw new Error("الدرجة يجب أن تكون بين 0 و" + mx + " (الدرجة الكاملة للدرس)");
