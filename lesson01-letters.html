@@ -152,6 +152,9 @@ body.inplace #ttl{flex:1; line-height:1.25; text-align:center; padding-inline:ma
 body.inplace #side{position:absolute; left:2.2vw; top:50%; transform:translateY(-50%)}
 #ttl .sub{font-size:.78em; display:block; white-space:nowrap}
 #ttl .main{white-space:nowrap}
+/* العنوان كاملًا: السطر الثاني يُقاس بعرض كلماته، وعلى الشاشة الطولية يلتف بدل أن يخرج من الصفحة */
+body.inplace #ttl .sub{display:table; margin-inline:auto}
+@media (max-aspect-ratio:1/1){ body.inplace #ttl{min-width:0; max-width:100%} body.inplace #ttl .main, body.inplace #ttl .sub{white-space:normal} }
 @media (max-aspect-ratio:1/1){ body.inplace #side{top:.6vh; transform:none}
   body.inplace #lesson{top:.6vh; transform:none} body.inplace #logo{top:.3vh; transform:none} }
 body.inplace #index{gap:.7vh 1.2vw; inset:var(--top-h,7vh) calc(var(--fr) + 1vw) calc(var(--fr) + .4vh) calc(var(--fr) + 1vw); overflow:hidden;
@@ -532,14 +535,14 @@ function fitCards(){
     else { if (ctl.parentNode !== top) top.append(ctl); }
     if (innerWidth > innerHeight) {
       const lg = document.getElementById('logo'), lgW = lg.offsetWidth ? lg.offsetWidth + 0.008 * innerWidth : 0;
-      const pad = Math.max(ls.offsetWidth + lgW, sd.offsetWidth) + gapPx;
+      const sdW = getComputedStyle(sd).display !== 'none' && sd.offsetWidth ? sd.getBoundingClientRect().right - top.getBoundingClientRect().left : 0, pad = Math.max(ls.offsetWidth + lgW, sdW) + gapPx;
       ttl.style.paddingInline = pad + 'px'; ttl.style.paddingTop = '0px';
       ttl.style.fontSize = '';   // a long title shrinks until it fits between the lesson label and the controls
       ttl.style.minWidth = '0'; let avail = top.clientWidth - 2 * pad;
       const wide0 = Math.max(...[...ttl.querySelectorAll('.main, .sub')].map(e => e.getBoundingClientRect().width));
       if (wide0 > avail) {   // not enough room centred on the page: use the whole space between the label and the controls
         const R = ls.offsetWidth + lgW + gapPx, L = (getComputedStyle(sd).display !== 'none' && sd.offsetWidth ? sd.getBoundingClientRect().right - top.getBoundingClientRect().left : 0) + gapPx;
-        ttl.style.paddingRight = R + 'px'; ttl.style.paddingLeft = L + 'px'; avail = top.clientWidth - R - L;
+        ttl.style.paddingRight = R + 'px'; ttl.style.paddingLeft = L + 'px'; avail = ttl.clientWidth - R - L;
       } let fs = parseFloat(getComputedStyle(ttl).fontSize);
       const wide = () => Math.max(...[...ttl.querySelectorAll('.main, .sub')].map(e => e.getBoundingClientRect().width));
       while (wide() > avail && fs > 12) { fs *= 0.95; ttl.style.fontSize = fs + 'px'; }
