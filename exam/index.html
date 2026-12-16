@@ -526,6 +526,13 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 </div></div>
 
 <!-- تعيين المختبِر واللجنة (للحساب الرئيسي) -->
+<div class="modal hidden" id="mJoin"><div class="box" style="text-align:center">
+  <h2>🔔 بدأ اختبار الآن</h2>
+  <p id="joinText" style="font-size:19px;line-height:1.8"></p>
+  <p class="muted" id="joinCount"></p>
+  <div class="row" style="justify-content:center;margin-top:10px"><button class="btn solid big" id="bJoinGo" type="button">دخول الاختبار الآن</button><button class="btn big" id="bJoinLater" type="button">لاحقًا</button></div>
+</div></div>
+
 <div class="modal hidden" id="mRoles"><div class="box">
   <h2>تعيين المختبِر واللجنة</h2>
   <div class="muted" id="rlWho"></div>
@@ -660,7 +667,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=32ef1bb7"></script>
+<script src="api.js?v=0f62fad4"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -759,6 +766,37 @@ async function checkMe() {
   } finally { checking = false; }
 }
 setInterval(checkMe, 6000); addEventListener("focus", checkMe);
+
+/* ───── دخول اللجنة تلقائيًا: إذا بدأ المختبِر اختبارًا لك فيه خانة، يظهر عندك ويُفتح بعد ثوانٍ ───── */
+let joinBusy = false, joinTimer = null, joinFor = null;
+const joinSeen = () => { try { return JSON.parse(sessionStorage.getItem("exam-join-seen") || "[]"); } catch (e) { return []; } };
+const joinMark = id => { try { const L = joinSeen(); if (!L.includes(id)) { L.push(id); sessionStorage.setItem("exam-join-seen", JSON.stringify(L.slice(-200))); } } catch (e) {} };
+function joinMine(x) {
+  if (!me || !me.isExaminer || testerOf(x) === me.id) return false;
+  if ([x.c1_id, x.c2_id].includes(me.id)) return true;
+  return mySlots().some(k => { const o = slotOwner(x, k); return o == null || o === me.id; });
+}
+function joinClose() { clearInterval(joinTimer); joinTimer = null; $("mJoin").classList.add("hidden"); joinFor = null; }
+async function joinPoll() {
+  if (!me || !me.isExaminer || joinBusy || joinFor || document.hidden || window.__noAutoJoin) return;
+  if (!mySlots().length && !me.isAdmin) return;
+  joinBusy = true;
+  try {
+    const since = new Date(Date.now() - 4 * 3600e3).toISOString();
+    const L = (await api.listSessions({ status: "open", since })).filter(x => joinMine(x) && !joinSeen().includes(x.id) && !(S && S.id === x.id));
+    if (!L.length) return;
+    const x = L[0]; joinFor = x.id; joinMark(x.id);
+    const who = accName(testerOf(x)) || "المختبِر", sl = [1, 2, 3].filter(k => mySlots().includes(k) && (slotOwner(x, k) == null || slotOwner(x, k) === me.id));
+    $("joinText").innerHTML = "الطالب: <b>" + esc(stName(x.student_id)) + "</b><br>المختبِر: <b>" + esc(who) + "</b>" + (sl.length ? "<br>خانتك: <b>" + esc(sl.map(k => SLOT_NAMES[k]).join("، ")) + "</b>" : "");
+    $("mJoin").classList.remove("hidden");
+    if (S) { $("joinCount").textContent = "أنت الآن في اختبار آخر؛ اضغط «دخول» للانتقال إليه."; return; }
+    let n = 5; $("joinCount").textContent = "يُفتح تلقائيًا بعد " + n + " ثوانٍ…";
+    joinTimer = setInterval(() => { n--; if (n <= 0) { $("bJoinGo").click(); } else $("joinCount").textContent = "يُفتح تلقائيًا بعد " + n + " ثوانٍ…"; }, 1000);
+  } catch (e) {} finally { joinBusy = false; }
+}
+$("bJoinGo").onclick = async () => { const id = joinFor; joinClose(); if (!id) return; try { if (S && S.id !== id) { if (shown) await closeWord(); api.logEvent("leave_exam", S.id); setZoom(false); } await openSession(id); } catch (e) { alert("تعذّر فتح الاختبار: " + e.message); } };
+$("bJoinLater").onclick = joinClose;
+setInterval(joinPoll, 4000); document.addEventListener("visibilitychange", () => { if (!document.hidden) joinPoll(); });
 
 async function boot() {
   if (window.ExamApi.mock) { $("mockBanner").classList.remove("hidden"); $("demoLogin").classList.remove("hidden"); }
@@ -892,7 +930,7 @@ function addDelete(row, x, after) {
   row.appendChild(b);
 }
 async function openSession(id) {
-  S = await api.getSession(id);
+  S = await api.getSession(id); joinMark(id);
   const [ms, gr] = await Promise.all([api.listMarks(id), api.listLessonGrades(id).catch(() => [])]);
   gradesNow = gr; dirty = {}; followOn = !isRunner(); $("followCb").checked = followOn;
   api.logEvent("open_exam", id);

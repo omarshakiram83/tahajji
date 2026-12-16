@@ -102,6 +102,8 @@
         let q = sb.from("sessions").select("id,student_id,riwaya_id,examiner_id,tester_id,c1_id,c2_id,lessons,status,current_lesson,lesson_scores,written,oral,written_max,oral_max,graded_at,started_at,updated_at").order("started_at", { ascending: false });
         if (filter && filter.studentId) q = q.eq("student_id", filter.studentId);
         if (filter && filter.riwayaId) q = q.eq("riwaya_id", filter.riwayaId);
+        if (filter && filter.status) q = q.eq("status", filter.status);
+        if (filter && filter.since) q = q.gte("started_at", filter.since);
         return ok(await q);
       },
       async createSession(studentId, riwayaId, examinerId) {
@@ -272,7 +274,7 @@
         if (!active) d.presence.filter(p => p.user_id === t.id && !p.ended_at).forEach(p => p.ended_at = new Date().toISOString()); save(d); },
       async setPassword(id, pw) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); if (String(pw || "").length < 6) throw new Error("كلمة المرور 6 أحرف أو أرقام على الأقل"); const t = d.users.find(x => x.id === id); t.pw = pw; act(d, u, "password_reset", null, { target: id, name: t.name }); save(d); },
       async addExaminer(email, name, isAdmin) { const { d } = need(); d.users.push({ id: uid(), email, pw: "test", name, admin: !!isAdmin }); save(d); },
-      async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
+      async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); if (f && f.status) s = s.filter(x => x.status === f.status); if (f && f.since) s = s.filter(x => x.started_at >= f.since); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
       async createSession(studentId, riwayaId, examinerId) { const { d, u } = need(); must(u, "sessions"); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: u.id, tester_id: u.id, c1_id: null, c2_id: null, lessons: null, status: "open", current_lesson: null, lesson_scores: {}, display_open: true, display_limit: 1, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); act(d, u, "exam_start", s.id, { riwaya: (d.riwayat.find(r => r.id === riwayaId) || {}).name }); save(d); return s; },
       async getSession(id) { await wait(); return need().d.sessions.find(s => s.id === id); },
       async deleteSession(id) { await wait(); const { d, u } = need(); const s0 = d.sessions.find(x => x.id === id); if (!(u.admin || (s0 && s0.examiner_id === u.id && can(u, "sessions")))) throw new Error("ليست لك صلاحية حذف هذا الاختبار"); const c = d.certs.filter(x => x.session_id === id);
