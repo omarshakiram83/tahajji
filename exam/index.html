@@ -682,11 +682,11 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=99d79f6f"></script>
+<script src="api.js?v=c7654fee"></script>
 <script src="frame.js?v=5cbed8d9"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
-<script src="../lessons.js?v=6b4b054c"></script>
+<script src="../lessons.js?v=f622c8cf"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -972,7 +972,12 @@ function addDelete(row, x, after) {
     if (!confirm("حذف هذا الاختبار نهائيًا مع علاماته ودرجاته؟\n" + what + "\n\nلا يمكن التراجع عن الحذف.")) return;
     b.disabled = true;
     try { await api.deleteSession(x.id); await after(); }
-    catch (e) { alert("لم يُحذف: " + e.message); b.disabled = false; }
+    catch (e) {
+      if (e.certs && can("certs") && confirm("صدرت لهذا الاختبار الشهادة رقم " + e.certs.join("، ") + ".\nلا يُحذف الاختبار إلا بعد حذف شهادته.\n\nحذف الشهادة ثم حذف الاختبار نهائيًا؟ لا يمكن التراجع.")) {
+        try { await api.deleteSession(x.id, { withCerts: true }); await after(); return; } catch (e2) { alert("لم يُحذف: " + e2.message); b.disabled = false; return; }
+      }
+      alert("لم يُحذف: " + e.message + (e.certs && !can("certs") ? "\nحذف الشهادة يحتاج صلاحية «إصدار الشهادات»." : "")); b.disabled = false;
+    }
   };
   row.appendChild(b);
 }
@@ -1785,7 +1790,15 @@ function drawCertList() {
     it.insertAdjacentHTML("beforeend", '<div class="grow"><b>' + esc(d.name || "؟") + '</b> <span class="tag graded">رقم ' + esc(c.number) + '</span>' + (c.session_id ? "" : ' <span class="tag">يدوية</span>') + '<div class="muted">رواية ' + esc(d.riwaya || "") + " • " + esc(d.percent || "") + "٪ • " + esc(d.grade || "") + " • صدرت " + esc(fmtDate(c.issued_at)) + "</div></div>");
     const b1 = document.createElement("button"); b1.className = "btn solid"; b1.textContent = "عرض الشهادة"; b1.onclick = () => viewCert(c);
     const b2 = document.createElement("button"); b2.className = "btn"; b2.textContent = "تحميل PDF"; b2.onclick = async () => { b2.disabled = true; try { const r = await certFile(c); downloadBlob(r.blob, r.fname); } finally { b2.disabled = false; } };
-    it.append(b1, b2); box.appendChild(it);
+    it.append(b1, b2);
+    if (can("certs")) { const b3 = document.createElement("button"); b3.className = "btn red"; b3.textContent = "حذف"; b3.title = "حذف هذه الشهادة";
+      b3.onclick = async () => {
+        if (!confirm("حذف الشهادة رقم " + c.number + " لـ «" + (d.name || "") + "» نهائيًا؟\nلا يمكن التراجع، ولا يُعاد استعمال رقمها." + (c.session_id ? "\nيبقى الاختبار ونتيجته كما هما، ويمكن إصدار شهادة جديدة له أو حذفه بعد ذلك." : ""))) return;
+        b3.disabled = true;
+        try { await api.deleteCertificate(c.id); certPick.delete(c.id); certCache = certCache.filter(x => x.id !== c.id); drawCertList(); if (typeof renderCerts === "function") renderCerts(); }
+        catch (e) { alert("لم تُحذف: " + e.message); b3.disabled = false; }
+      }; it.appendChild(b3); }
+    box.appendChild(it);
   });
   updPickUi();
 }
@@ -2202,6 +2215,7 @@ function actText(a) {
     case "screen_open": return "فتح رابط شاشة الطالب — " + st;
     case "screen_close": return "أغلق رابط شاشة الطالب — " + st;
     case "cert_issue": return "أصدر الشهادة رقم " + x.number + (x.name ? " لـ " + x.name : "");
+    case "cert_delete": return "حذف الشهادة رقم " + x.number + (x.name ? " لـ " + x.name : "");
     case "written_set": return "درجة الكتابي لـ " + st + ": " + (x.score == null ? "مُسحت" : fmtN(x.score)) + (x.old != null ? " (كانت " + fmtN(x.old) + ")" : "");
     case "student_edit": return "عدّل بيانات الطالب " + (x.name || st);
     case "written_approve": return "اعتمد تصحيح «" + (x.exam || "الاختبار الكتابي") + "» لـ " + stName(x.student) + ": " + fmtN(x.score) + " من " + fmtN(x.total) + " ← الكتابي " + fmtN(x.written);

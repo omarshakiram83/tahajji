@@ -978,6 +978,28 @@ begin
   return new;
 end $$;
 
+-- ───────────── حذف الشهادة (ثم يمكن حذف اختبارها) ─────────────
+-- يحذف الشهادة من له صلاحية إصدار الشهادات أو الحساب الرئيسي، ويُسجَّل الحذف في النشاط.
+drop policy if exists ex_cert_del on public.certificates;
+create policy ex_cert_del on public.certificates for delete to authenticated using (public.can('certs'));
+create or replace function public.act_certificate() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    perform public.log_act('cert_delete', old.session_id, jsonb_build_object('number', old.number, 'name', old.data->>'name'));
+    return null;
+  end if;
+  perform public.log_act('cert_issue', new.session_id, jsonb_build_object('number', new.number, 'name', new.data->>'name'));
+  return null;
+end $$;
+drop trigger if exists certificates_act on public.certificates;
+create trigger certificates_act after insert or delete on public.certificates for each row execute function public.act_certificate();
+
+-- ───────────── الدرس التاسع صار صفحة واحدة ─────────────
+-- علامات الجزء الثاني (الشدة مع التنوين) تنتقل إلى الصفحة الواحدة بعد مربعات الجزء الأول (36 مربعًا)، فلا يضيع شيء.
+update public.marks set lesson = 'lesson09-shadda-1.html', g = g + 36 where lesson = 'lesson09-shadda-2.html';
+update public.sessions set current_lesson = 'lesson09-shadda-1.html' where current_lesson = 'lesson09-shadda-2.html';
+
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users
 insert into public.examiners (user_id, display_name, is_admin)

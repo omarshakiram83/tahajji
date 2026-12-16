@@ -115,9 +115,15 @@
       },
       async getSession(id) { return ok(await sb.from("sessions").select("*").eq("id", id).single()); },
       async listLiveSessions() { return ok(await sb.from("sessions").select("id,student_id,riwaya_id,examiner_id,tester_id,c1_id,c2_id,status,started_at,display").eq("status", "open").eq("display->>live", "true")); },
-      async deleteSession(id) {   // تُحذف معه علاماته وسجل درجاته؛ لا يُحذف إن صدرت له شهادة
-        const c = ok(await sb.from("certificates").select("number").eq("session_id", id));
-        if (c.length) throw new Error("صدرت لهذا الاختبار شهادة رقم " + c.map(x => x.number).join("، ") + "، فلا يُحذف.");
+      async deleteCertificate(id) {
+        const r = await sb.from("certificates").delete().eq("id", id).select("id");
+        if (r.error) throw new Error(r.error.message);
+        if (!r.data || !r.data.length) throw new Error("ليست لك صلاحية حذف الشهادات، أو لم تُحدَّث قاعدة البيانات بعد (شغّل ملف التحديث في Supabase)");
+      },
+      async deleteSession(id, opt) {   // تُحذف معه علاماته وسجل درجاته؛ إن صدرت له شهادة فلا يُحذف إلا بعد حذفها
+        const c = ok(await sb.from("certificates").select("id,number").eq("session_id", id));
+        if (c.length && !(opt && opt.withCerts)) { const e = new Error("صدرت لهذا الاختبار شهادة رقم " + c.map(x => x.number).join("، ") + "، فلا يُحذف إلا بعد حذف الشهادة."); e.certs = c.map(x => x.number); throw e; }
+        for (const x of c) await this.deleteCertificate(x.id);
         const r = await sb.from("sessions").delete().eq("id", id).select("id");
         if (r.error) throw new Error(r.error.message);
         if (!r.data || !r.data.length) throw new Error("الحذف يحتاج تحديث قاعدة البيانات: شغّل ملف «اصلاح_حذف_الاختبار.sql» في Supabase ← SQL Editor. (أو ليست لك صلاحية حذف هذا الاختبار)");
@@ -287,8 +293,11 @@
       async createSession(studentId, riwayaId, examinerId) { const { d, u } = need(); must(u, "sessions"); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: u.id, tester_id: u.id, c1_id: null, c2_id: null, lessons: null, status: "open", current_lesson: null, lesson_scores: {}, display_open: true, display_limit: 1, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); act(d, u, "exam_start", s.id, { riwaya: (d.riwayat.find(r => r.id === riwayaId) || {}).name }); save(d); return s; },
       async getSession(id) { await wait(); return need().d.sessions.find(s => s.id === id); },
       async listLiveSessions() { await wait(); return need().d.sessions.filter(x => x.status === "open" && x.display && x.display.live === true); },
-      async deleteSession(id) { await wait(); const { d, u } = need(); const s0 = d.sessions.find(x => x.id === id); if (!(u.admin || (s0 && s0.examiner_id === u.id && can(u, "sessions")))) throw new Error("ليست لك صلاحية حذف هذا الاختبار"); const c = d.certs.filter(x => x.session_id === id);
-        if (c.length) throw new Error("صدرت لهذا الاختبار شهادة رقم " + c.map(x => x.number).join("، ") + "، فلا يُحذف.");
+      async deleteCertificate(id) { await wait(); const { d, u } = need(); if (!can(u, "certs")) throw new Error("ليست لك صلاحية حذف الشهادات"); const c = d.certs.find(x => x.id === id); if (!c) throw new Error("الشهادة غير موجودة");
+        d.certs = d.certs.filter(x => x.id !== id); act(d, u, "cert_delete", c.session_id, { number: c.number, name: (c.data || {}).name }); save(d); },
+      async deleteSession(id, opt) { await wait(); const { d, u } = need(); const s0 = d.sessions.find(x => x.id === id); if (!(u.admin || (s0 && s0.examiner_id === u.id && can(u, "sessions")))) throw new Error("ليست لك صلاحية حذف هذا الاختبار"); const c = d.certs.filter(x => x.session_id === id);
+        if (c.length && !(opt && opt.withCerts)) { const e = new Error("صدرت لهذا الاختبار شهادة رقم " + c.map(x => x.number).join("، ") + "، فلا يُحذف إلا بعد حذف الشهادة."); e.certs = c.map(x => x.number); throw e; }
+        if (c.length) { if (!can(u, "certs")) throw new Error("ليست لك صلاحية حذف الشهادات"); c.forEach(x => act(d, u, "cert_delete", id, { number: x.number, name: (x.data || {}).name })); d.certs = d.certs.filter(x => x.session_id !== id); }
         act(d, u, "exam_delete", id, { riwaya: s0 ? (d.riwayat.find(r => r.id === s0.riwaya_id) || {}).name : "" });
         d.sessions = d.sessions.filter(s => s.id !== id); d.marks = d.marks.filter(m => m.session_id !== id); d.grades = d.grades.filter(g => g.session_id !== id); save(d); },
       async updateSession(id, p) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); must(u, "sessions");

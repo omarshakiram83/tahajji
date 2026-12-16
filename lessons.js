@@ -18,7 +18,7 @@ window.TAHAJJI_LESSONS = [
   { n: 8, name: "الدرس الثامن", title: "تطبيقات على ما سبق",
     pages: [ { file: "lesson08-review.html", title: "تطبيقات على ما سبق" } ] },
   { n: 9, name: "الدرس التاسع", title: "الشدة",
-    pages: [ { file: "lesson09-shadda-1.html", title: "الشدة مع الحركات" }, { file: "lesson09-shadda-2.html", title: "الشدة مع التنوين" } ] },
+    pages: [ { file: "lesson09-shadda-1.html", title: "الشدة مع الحركات والتنوين" } ] },
   { n: 10, name: "الدرس العاشر", title: "تطبيقات على الشدة",
     pages: [ { file: "lesson10-shadda-practice.html", title: "تطبيقات على الشدة" } ] },
   { n: 11, name: "الدرس الحادي عشر",   title: "حروف المد واللين",
@@ -36,4 +36,4 @@ window.TAHAJJI_LESSONS = [
   { n: 17, name: "الدرس السابع عشر",   title: "تطبيقات على ما سبق",
     pages: [ { file: "lesson17-review.html", title: "تطبيقات على ما سبق" } ] }
 ];
-/* LESSON_V */ window.LESSON_V = {"lesson01-letters.html": "d45f283f", "lesson02-compound.html": "42edc2ec", "lesson03-all.html": "0cb5ddb1", "lesson03-damma.html": "fe097463", "lesson03-fatha.html": "fe097463", "lesson03-harakat.html": "ca192d95", "lesson03-kasra.html": "fe097463", "lesson04-harakat-practice.html": "bac1afda", "lesson05-tanween.html": "5132fc06", "lesson06-tanween-practice.html": "6d73f893", "lesson07-sukun.html": "c89cb2e6", "lesson08-review.html": "85670a0c", "lesson09-shadda-1.html": "a0b0b3a2", "lesson09-shadda-2.html": "8f60a2a4", "lesson10-shadda-practice.html": "3ee2fc9d", "lesson11-leen.html": "a931cd9d", "lesson11-madd.html": "e564d79c", "lesson12-small-madd.html": "683aea6c", "lesson13-madd-leen-practice.html": "1076c2fd", "lesson14-muqattaat.html": "e347d024", "lesson15-shaddatain.html": "2d4badb3", "lesson16-shadda-sukun-madd.html": "24bc6763", "lesson17-review.html": "a96856df"};
+/* LESSON_V */ window.LESSON_V = {"lesson01-letters.html": "d45f283f", "lesson02-compound.html": "42edc2ec", "lesson03-all.html": "0cb5ddb1", "lesson03-damma.html": "fe097463", "lesson03-fatha.html": "fe097463", "lesson03-harakat.html": "7bba403f", "lesson03-kasra.html": "fe097463", "lesson04-harakat-practice.html": "bac1afda", "lesson05-tanween.html": "5132fc06", "lesson06-tanween-practice.html": "6d73f893", "lesson07-sukun.html": "c89cb2e6", "lesson08-review.html": "85670a0c", "lesson09-shadda-1.html": "537c203d", "lesson09-shadda-2.html": "44ae92fd", "lesson10-shadda-practice.html": "3ee2fc9d", "lesson11-leen.html": "a931cd9d", "lesson11-madd.html": "e564d79c", "lesson12-small-madd.html": "683aea6c", "lesson13-madd-leen-practice.html": "1076c2fd", "lesson14-muqattaat.html": "e347d024", "lesson15-shaddatain.html": "2d4badb3", "lesson16-shadda-sukun-madd.html": "24bc6763", "lesson17-review.html": "a96856df"};
