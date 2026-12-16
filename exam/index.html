@@ -867,7 +867,10 @@ const FNKEY = "exam-fullname";
 let fullName = ""; try { fullName = sessionStorage.getItem(FNKEY) || ""; } catch (e) {}
 const cleanName = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 80);
 function showMeName() { $("meName").textContent = (me.name || me.email) + (fullName && fullName !== me.name ? " — " + fullName : "") + " • " + permSummary(me); }
+/* يُطلب الاسم الكامل من حسابات اللجنة فقط (خانة لجنة ١ أو لجنة ٢)، لا من الحساب الرئيسي ولا من الحسابات الشخصية */
+const needsName = m => !!m && m.isExaminer && !m.isAdmin && (m.slots || []).some(k => k === 2 || k === 3);
 function askFullName(force) {
+  if (!force && !needsName(me)) { showMeName(); return Promise.resolve(); }
   if (!force && (window.__noFullName || (navigator.webdriver && window.ExamApi.mock && !window.__askName))) return Promise.resolve();   // الاختبارات الآلية القديمة
   if (fullName && !force) { showMeName(); if (presenceId) api.presenceName(presenceId, fullName).catch(() => {}); return Promise.resolve(); }
   let last = ""; try { last = localStorage.getItem("exam-fullname-last-" + me.id) || ""; } catch (e) {}
@@ -883,7 +886,7 @@ function askFullName(force) {
   });
 }
 $("meName").title = "اضغط لتغيير اسمك"; $("meName").style.cursor = "pointer";
-$("meName").onclick = () => { if (me && me.isExaminer && !window.__noFullName) askFullName(true); };
+$("meName").onclick = () => { if (needsName(me) && !window.__noFullName) askFullName(true); };
 /* جلسة الدخول: تُعلم الحساب الرئيسي أن هذا الحساب داخل الآن، ومنذ متى */
 const PKEY = "exam-presence";
 const deviceName = () => { const u = navigator.userAgent; const dev = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome).*Mobile/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "آيباد" : /iPhone/.test(u) ? "آيفون" : /Android/.test(u) ? "أندرويد" : /Windows/.test(u) ? "ويندوز" : /Mac/.test(u) ? "ماك" : /Linux/.test(u) ? "لينكس" : "جهاز";
