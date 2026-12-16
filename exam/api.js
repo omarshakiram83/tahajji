@@ -141,6 +141,23 @@
         ok(r); return "saved";
       },
       async finalizeSession(sessionId, written) { return ok(await sb.rpc("finalize_session", { p_session: sessionId, p_written: written })); },
+      /* الاختبار الكتابي */
+      async listWrittenExams() { return ok(await sb.from("written_exams").select("*").order("created_at", { ascending: false })); },
+      async saveWrittenExam(e) {
+        const row = { title: e.title, cohort: e.cohort || "", questions: e.questions || [], updated_at: new Date().toISOString() };
+        if ("is_open" in e) row.is_open = !!e.is_open;
+        if (e.id) return ok(await sb.from("written_exams").update(row).eq("id", e.id).select().single());
+        return ok(await sb.from("written_exams").insert(row).select().single());
+      },
+      async deleteWrittenExam(id) { ok(await sb.from("written_exams").delete().eq("id", id)); },
+      async listWrittenSubs(examId) { return ok(await sb.from("written_submissions").select("*").eq("exam_id", examId).order("submitted_at")); },
+      async saveWrittenGrading(subId, grading, status) { ok(await sb.from("written_submissions").update({ grading, status }).eq("id", subId)); },
+      async approveWritten(subId, grading) { return ok(await sb.rpc("written_approve", { p_sub: subId, p_grading: grading })); },
+      async deleteWrittenSub(id) { ok(await sb.from("written_submissions").delete().eq("id", id)); },
+      async writtenExamFor(token) { return ok(await sb.rpc("written_exam_for", { p_token: token })); },
+      async writtenSubmit(token, studentId, country, phone, answers) {
+        return ok(await sb.rpc("written_submit", { p_token: token, p_student: studentId, p_country: country, p_phone: phone, p_answers: answers }));
+      },
       /* من في المنصة الآن، وسجل النشاط (يكتبه الخادم؛ يقرؤه الحساب الرئيسي) */
       async presenceStart(device) { return ok(await sb.rpc("presence_start", { p_device: device })); },
       async presenceTouch(id) { return ok(await sb.rpc("presence_touch", { p_id: id })); },
@@ -304,6 +321,34 @@
       async listAllCertificates() { return need().d.certs.slice().sort((a, b) => b.number - a.number); },
       async listAllMarks() { return need().d.marks.map(m => ({ session_id: m.session_id, lesson: m.lesson })); },
       async issueCertificate(sid, data) { const { d, u } = need(); must(u, "certs", "ليست لك صلاحية إصدار الشهادات"); if (sid && (d.sessions.find(x => x.id === sid) || {}).status !== "graded") throw new Error("لا تصدر الشهادة قبل اعتماد النتيجة"); d.certNo++; const c = { id: uid(), number: d.certNo, session_id: sid, data, issued_at: new Date().toISOString() }; d.certs.unshift(c); act(d, u, "cert_issue", sid, { number: c.number, name: data && data.name }); save(d); return c; },
+      async listWrittenExams() { const { d } = need(); return (d.wx || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)); },
+      async saveWrittenExam(e) { const { d, u } = need(); must(u, "sessions"); d.wx = d.wx || [];
+        let x = e.id ? d.wx.find(y => y.id === e.id) : null;
+        if (!x) { x = { id: uid(), token: tok(), is_open: false, created_by: u.id, created_at: new Date().toISOString() }; d.wx.push(x); }
+        Object.assign(x, { title: e.title, cohort: e.cohort || "", questions: e.questions || [], updated_at: new Date().toISOString() }); if ("is_open" in e) x.is_open = !!e.is_open; save(d); return Object.assign({}, x); },
+      async deleteWrittenExam(id) { const { d, u } = need(); must(u, "sessions"); d.wx = (d.wx || []).filter(x => x.id !== id); d.ws = (d.ws || []).filter(x => x.exam_id !== id); save(d); },
+      async listWrittenSubs(eid) { const { d } = need(); return (d.ws || []).filter(x => x.exam_id === eid).map(x => JSON.parse(JSON.stringify(x))); },
+      async saveWrittenGrading(id, grading, status) { const { d, u } = need(); must(u, "sessions"); Object.assign(d.ws.find(x => x.id === id), { grading, status }); save(d); },
+      async approveWritten(id, grading) { const { d, u } = need(); must(u, "sessions", "ليست لك صلاحية اعتماد التصحيح"); const w = d.ws.find(x => x.id === id), e = d.wx.find(x => x.id === w.exam_id);
+        let sc = 0, tot = 0; for (const q of e.questions) { const mx = +q.points || 0, g = grading[q.id]; tot += mx; if (!g || typeof g.points !== "number") throw new Error("لم تُصحَّح كل الأسئلة بعد"); if (g.points < 0 || g.points > mx) throw new Error("درجة السؤال يجب أن تكون بين 0 و" + mx); sc += g.points; }
+        const wm = d.settings.written_max; const wr = tot > 0 ? Math.round(sc / tot * wm * 100) / 100 : 0;
+        Object.assign(w, { grading, score: sc, total: tot, status: "approved", approved_by: u.id, approved_at: new Date().toISOString() });
+        d.students.find(s => s.id === w.student_id).written = wr; act(d, u, "written_approve", null, { exam: e.title, score: sc, total: tot, written: wr, student: w.student_id }); save(d);
+        return { score: sc, total: tot, written: wr, written_max: wm }; },
+      async deleteWrittenSub(id) { const { d, u } = need(); must(u, "sessions"); const w = d.ws.find(x => x.id === id); if (w) act(d, u, "written_reset", null, {}, w.student_id); d.ws = d.ws.filter(x => x.id !== id); save(d); },
+      async writtenExamFor(token) { await wait(); const d = load(); const e = (d.wx || []).find(x => x.token === token); if (!e) return null; if (!e.is_open) return { closed: true, title: e.title };
+        return { title: e.title, questions: e.questions.map(q => ({ id: q.id, type: q.type || "text", text: q.text, options: q.options || [], points: q.points })),
+          students: d.students.filter(s => s.active !== false && (!e.cohort || (s.cohort || "") === e.cohort)).map(s => ({ id: s.id, name: s.name, done: (d.ws || []).some(w => w.exam_id === e.id && w.student_id === s.id) })) }; },
+      async writtenSubmit(token, sid, country, phone, answers) { await wait(); const d = load(); d.ws = d.ws || []; const e = (d.wx || []).find(x => x.token === token);
+        if (!e) throw new Error("رابط الاختبار غير صالح"); if (!e.is_open) throw new Error("الاختبار مغلق الآن");
+        const st = d.students.find(s => s.id === sid && s.active !== false && (!e.cohort || (s.cohort || "") === e.cohort)); if (!st) throw new Error("اختر اسمك من القائمة");
+        if (d.ws.some(w => w.exam_id === e.id && w.student_id === sid)) throw new Error("أُرسل اختبار بهذا الاسم من قبل. إن لم تكن أنت من أرسله فأخبر الممتحن.");
+        if (!String(country || "").trim()) throw new Error("اكتب اسم بلدك"); const ph = String(phone || "").replace(/[^0-9+]/g, "");
+        if (!/^\+[0-9]{8,15}$/.test(ph)) throw new Error("اكتب رقم الواتساب مع رمز الدولة، مثل +9665xxxxxxxx");
+        const g = {}; let tot = 0; e.questions.forEach(q => { tot += +q.points || 0; if (q.type === "mcq") { const a = answers[q.id], okk = a != null && String(a) === String(q.correct);
+          g[q.id] = { correct: okk, points: okk ? +q.points || 0 : 0, correction: okk ? "" : "الصحيح: " + ((q.options || [])[+q.correct] || ""), auto: true }; } });
+        d.ws.push({ id: uid(), exam_id: e.id, student_id: sid, country: country.trim(), phone: ph, answers, grading: g, status: "submitted", score: null, total: tot, submitted_at: new Date().toISOString() });
+        st.country = country.trim(); st.phone = ph; save(d); return { ok: true }; },
       async presenceStart(device) { const d = load(); const u = d.users.find(x => x.id === cur() && x.active !== false); if (!u) return null; const now = Date.now();
         d.presence.filter(p => p.user_id === u.id && !p.ended_at && now - Date.parse(p.last_seen) > 60000).forEach(p => p.ended_at = p.last_seen);
         const p = { id: uid(), user_id: u.id, started_at: new Date().toISOString(), last_seen: new Date().toISOString(), ended_at: null, device: String(device || "").slice(0, 120) };

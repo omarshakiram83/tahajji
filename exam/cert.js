@@ -36,6 +36,7 @@
     return [
       ["تشهد إدارة " + d.institute + " تحت إشراف " + d.sheikha + " قسم " + d.dept + " بأن " + (f ? "الطالبة" : "الطالب"), INK],
       [d.name, RED, true],
+      ...(d.country ? [["من", INK], [d.country, RED]] : []),
       ["قد " + (f ? "اجتازت" : "اجتاز") + " دورة " + d.course + " برواية " + d.riwaya + " تحت إشراف " + t, INK],
       [d.teacherName, RED, true],
       ["و" + (f ? "تحصّلت" : "تحصّل") + " على درجة", INK],

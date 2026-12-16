@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>الاختبار الكتابي</title>
+<link rel="icon" href="logo.png">
+<style>
+  :root{--green:#1f8f3a;--green-d:#166b2b;--red:#c62828;--ink:#1d2a22;--muted:#66706a;--line:#dcd8cc;--bg:#f6f4ee}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Naskh Arabic","Amiri","Traditional Arabic",Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:19px;line-height:1.8}
+  header{display:flex;align-items:center;gap:12px;padding:12px 18px;background:#fff;border-bottom:1px solid var(--line)}
+  header img{width:52px;height:52px}
+  header h1{font-size:22px;margin:0}
+  main{max-width:760px;margin:0 auto;padding:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:14px}
+  label.f{display:block;font-weight:700;margin:12px 0 4px}
+  input[type=text],input[type=tel],select,textarea{width:100%;font:inherit;font-size:19px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;min-height:50px}
+  textarea{min-height:120px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:3px solid #cfe9d6;border-color:var(--green)}
+  .q h2{font-size:20px;margin:0 0 8px}
+  .q .pts{color:var(--muted);font-size:15px;font-weight:600}
+  .opt{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer}
+  .opt input{width:22px;height:22px;accent-color:var(--green)}
+  .opt:has(input:checked){border-color:var(--green);background:#eef7f0}
+  .btn{font:inherit;font-weight:700;font-size:20px;border:2px solid var(--green);background:var(--green);color:#fff;border-radius:14px;padding:12px 22px;min-height:54px;cursor:pointer;width:100%}
+  .btn:disabled{opacity:.6;cursor:wait}
+  .muted{color:var(--muted);font-size:16px}
+  .err{color:var(--red);font-weight:700;margin-top:10px;white-space:pre-line}
+  .center{text-align:center;padding:40px 18px}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt=""><h1 id="title">الاختبار الكتابي</h1></header>
+<main>
+  <div class="card center" id="msg">جارٍ تحميل الاختبار…</div>
+  <form id="form" class="hidden" autocomplete="off" novalidate>
+    <div class="card">
+      <label class="f" for="who">اسمك</label>
+      <select id="who" required><option value="">اختر اسمك…</option></select>
+      <label class="f" for="country">بلدك</label>
+      <input type="text" id="country" list="countries" required placeholder="مثل: الأردن">
+      <datalist id="countries"></datalist>
+      <label class="f" for="phone">رقم الواتساب مع رمز الدولة</label>
+      <input type="tel" id="phone" dir="ltr" inputmode="tel" required placeholder="+9665xxxxxxxx">
+      <div class="muted">يبدأ بـ + ثم رمز الدولة، مثل <bdi dir="ltr">+962</bdi> للأردن، و<bdi dir="ltr">+966</bdi> للسعودية، و<bdi dir="ltr">+20</bdi> لمصر. يُرسل إليك عليه تصحيح الاختبار.</div>
+    </div>
+    <div id="qs"></div>
+    <div class="card">
+      <button class="btn" id="send" type="submit">إرسال الاختبار</button>
+      <div class="muted" style="margin-top:8px">لا يمكن تعديل الإجابات بعد الإرسال. تُحفظ إجاباتك في هذا الجهاز أثناء الكتابة.</div>
+      <div class="err" id="err"></div>
+    </div>
+  </form>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=f6dc813a"></script>
+<script src="api.js?v=32ef1bb7"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const token = new URLSearchParams(location.search).get("t") || "";
+const DRAFT = "wx-draft-" + token, DONE = "wx-done-" + token;
+const COUNTRIES = ["الأردن", "فلسطين", "سوريا", "لبنان", "العراق", "السعودية", "الكويت", "الإمارات", "قطر", "البحرين", "عُمان", "اليمن", "مصر", "السودان", "ليبيا", "تونس", "الجزائر", "المغرب", "موريتانيا", "الصومال", "جيبوتي", "تركيا", "بريطانيا", "ألمانيا", "فرنسا", "هولندا", "بلجيكا", "السويد", "كندا", "الولايات المتحدة", "أستراليا", "ماليزيا", "إندونيسيا", "باكستان", "الهند"];
+$("countries").innerHTML = COUNTRIES.map(c => '<option value="' + c + '">').join("");
+let api = null, exam = null;
+const show = (t, isErr) => { $("msg").innerHTML = t; $("msg").classList.remove("hidden"); $("msg").style.color = isErr ? "var(--red)" : ""; $("form").classList.add("hidden"); };
+function draft() { try { return JSON.parse(localStorage.getItem(DRAFT) || "{}"); } catch (e) { return {}; } }
+function keep() {
+  const d = { who: $("who").value, country: $("country").value, phone: $("phone").value, a: answers() };
+  try { localStorage.setItem(DRAFT, JSON.stringify(d)); } catch (e) {}
+}
+function answers() {
+  const a = {};
+  exam.questions.forEach(q => {
+    if (q.type === "mcq") { const c = document.querySelector('input[name="q_' + q.id + '"]:checked'); if (c) a[q.id] = c.value; }
+    else { const v = ($("t_" + q.id) || {}).value || ""; if (v.trim()) a[q.id] = v.trim(); }
+  });
+  return a;
+}
+const cleanPhone = v => { let p = String(v || "").replace(/[\s\-().]/g, ""); if (p.startsWith("00")) p = "+" + p.slice(2); return p; };
+async function boot() {
+  try { api = window.ExamApi.create(); } catch (e) { show("تعذّر الاتصال.", true); return; }
+  if (!token) { show("رابط الاختبار غير صالح.", true); return; }
+  try { if (localStorage.getItem(DONE)) { show("أُرسل اختبارك من هذا الجهاز. جزاك الله خيرًا، وسيصلك التصحيح."); return; } } catch (e) {}
+  try { exam = await api.writtenExamFor(token); } catch (e) { show("تعذّر تحميل الاختبار. تأكد من الإنترنت ثم حدّث الصفحة.\n(" + esc(e.message) + ")", true); return; }
+  if (!exam) { show("رابط الاختبار غير صالح.", true); return; }
+  $("title").textContent = exam.title || "الاختبار الكتابي"; document.title = exam.title || document.title;
+  if (exam.closed) { show("الاختبار «" + esc(exam.title) + "» مغلق الآن. انتظر أن يفتحه الممتحن ثم حدّث الصفحة."); return; }
+  $("who").innerHTML = '<option value="">اختر اسمك…</option>' + exam.students.map(s => '<option value="' + esc(s.id) + '"' + (s.done ? " disabled" : "") + ">" + esc(s.name) + (s.done ? " (أُرسل)" : "") + "</option>").join("");
+  $("qs").innerHTML = exam.questions.map((q, i) => '<div class="card q"><h2>' + (i + 1) + ". " + esc(q.text) + ' <span class="pts">(' + esc(q.points) + " " + (+q.points === 1 ? "درجة" : "درجات") + ")</span></h2>" +
+    (q.type === "mcq" ? (q.options || []).map((o, k) => '<label class="opt"><input type="radio" name="q_' + esc(q.id) + '" value="' + k + '"> <span>' + esc(o) + "</span></label>").join("")
+      : '<textarea id="t_' + esc(q.id) + '" aria-label="إجابة السؤال ' + (i + 1) + '" placeholder="اكتب إجابتك هنا"></textarea>') + "</div>").join("");
+  const d = draft();
+  if (d.who && exam.students.some(s => s.id === d.who && !s.done)) $("who").value = d.who;
+  if (d.country) $("country").value = d.country; if (d.phone) $("phone").value = d.phone;
+  Object.entries(d.a || {}).forEach(([k, v]) => { const t = $("t_" + k); if (t) t.value = v; else { const r = document.querySelector('input[name="q_' + k + '"][value="' + v + '"]'); if (r) r.checked = true; } });
+  $("msg").classList.add("hidden"); $("form").classList.remove("hidden");
+  $("form").addEventListener("input", keep); $("form").addEventListener("change", keep);
+}
+$("form").addEventListener("submit", async e => {
+  e.preventDefault(); $("err").textContent = "";
+  const who = $("who").value, country = $("country").value.trim(), phone = cleanPhone($("phone").value), a = answers();
+  if (!who) { $("err").textContent = "اختر اسمك من القائمة."; $("who").focus(); return; }
+  if (!country) { $("err").textContent = "اكتب اسم بلدك."; $("country").focus(); return; }
+  if (!/^\+[0-9]{8,15}$/.test(phone)) { $("err").textContent = "اكتب رقم الواتساب مع رمز الدولة، مثل ‎+9665xxxxxxxx"; $("phone").focus(); return; }
+  const empty = exam.questions.filter(q => a[q.id] == null).length;
+  const name = ($("who").selectedOptions[0] || {}).textContent || "";
+  if (!confirm((empty ? "لم تُجب عن " + empty + " من الأسئلة.\n" : "") + "إرسال الاختبار باسم «" + name + "»؟ لا يمكن التعديل بعد الإرسال.")) return;
+  $("send").disabled = true; $("send").textContent = "جارٍ الإرسال…";
+  try {
+    await api.writtenSubmit(token, who, country, phone, a);
+    try { localStorage.setItem(DONE, "1"); localStorage.removeItem(DRAFT); } catch (e) {}
+    show("✓ أُرسل اختبارك يا " + esc(name) + ". جزاك الله خيرًا، وسيصلك التصحيح على الواتساب.");
+    window.scrollTo(0, 0);
+  } catch (err) { $("err").textContent = "لم يُرسل: " + (err.message || err); $("send").disabled = false; $("send").textContent = "إرسال الاختبار"; }
+});
+boot();
+</script>
+</body>
+</html>

@@ -104,6 +104,15 @@ input:focus,select:focus{outline:3px solid #bfe3c9;border-color:var(--green)}
 .miss{color:var(--red);font-weight:700;margin-top:10px;line-height:1.9}
 .tag.off{background:#fde8e8;color:var(--red)} .tag.main{background:#eef0f8;color:var(--blue)}
 .tag.on{background:#e6f4ea;color:var(--green-d)}
+.wxq{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:#fbfaf6}
+.wxq .row{margin:6px 0}.wxq textarea{width:100%;min-height:70px}
+.rv{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;background:#fff}
+.rv.ok{border-color:#9fd3ad;background:#f3faf5}.rv.no{border-color:#f0b4b4;background:#fdf4f4}
+.rv .ans{background:#f6f4ee;border-radius:10px;padding:6px 10px;white-space:pre-wrap}
+.rv .model{color:var(--muted);font-size:14px}
+.mark{font-size:22px;font-weight:700}.mark.ok{color:var(--green)}.mark.no{color:var(--red)}
+.tg{display:inline-flex;gap:6px}.tg button{min-height:40px;padding:4px 14px;font-size:16px}
+.tg button.on.okb{background:var(--green);color:#fff;border-color:var(--green)}.tg button.on.nob{background:var(--red);color:#fff;border-color:var(--red)}
 .pick-cb{width:24px;height:24px;min-height:0;flex:0 0 auto;accent-color:var(--green)}
 .item.picked{border-color:var(--green);background:#f1f9f3}
 .live{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--green);margin-inline-end:6px;box-shadow:0 0 0 3px #d9efdf}
@@ -187,6 +196,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <span id="meName" class="muted"></span>
   <button class="btn ghost hidden" id="bHome">بدء اختبار</button>
   <button class="btn ghost hidden" id="bWritten">درجات الكتابي</button>
+  <button class="btn ghost hidden" id="bWX">الاختبار الكتابي</button>
   <button class="btn ghost hidden" id="bRecords">سجلّ الطلاب</button>
   <button class="btn ghost hidden" id="bReports">التقارير</button>
   <button class="btn ghost hidden" id="bCerts">الشهادات</button>
@@ -306,6 +316,51 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
         <button class="btn solid" id="bCtZip" type="button">تحميل المحدد (ملف PDF لكل طالب)</button>
         <button class="btn" id="bCtPdfAll">ملف PDF واحد للطباعة</button><span class="muted" id="ctAllMsg"></span></div>
       <div class="list" id="ctList" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- الاختبار الكتابي -->
+  <section id="vWX" class="hidden">
+    <div class="panel" id="wxListPanel">
+      <h2>الاختبار الكتابي</h2>
+      <p class="muted">تنشئ الاختبار بأسئلته وإجاباته النموذجية، ثم ترسل رابطه للطلاب. يختار الطالب اسمه ويكتب بلده ورقم الواتساب ثم يجيب، ولكل طالب تسليم واحد. يُصحَّح الاختيار من متعدد تلقائيًا، والأسئلة المقالية بـ ChatGPT بالنسخ واللصق، ثم تراجعها وتعتمدها فتنتقل الدرجة إلى الكتابي.</p>
+      <div class="row"><button class="btn solid" id="bWxNew" type="button">اختبار كتابي جديد</button></div>
+      <div class="list" id="wxList" style="margin-top:12px"></div>
+    </div>
+    <div class="panel hidden" id="wxEdit">
+      <h2 id="wxEditTitle">اختبار جديد</h2>
+      <div class="row">
+        <div style="flex:2"><label class="f" for="wxTitle">عنوان الاختبار</label><input type="text" id="wxTitle" placeholder="مثل: الاختبار الكتابي — الدفعة الأولى"></div>
+        <div><label class="f" for="wxCohort">الدفعة</label><select id="wxCohort"></select></div>
+      </div>
+      <div id="wxQs" style="margin-top:12px"></div>
+      <div class="row"><button class="btn" id="bWxAddT" type="button">+ سؤال مقالي</button><button class="btn" id="bWxAddM" type="button">+ اختيار من متعدد</button></div>
+      <div class="muted" id="wxTotal"></div>
+      <div class="err-msg" id="wxErr"></div>
+      <div class="row" style="margin-top:12px"><button class="btn solid big" id="bWxSave" type="button">حفظ الاختبار</button><button class="btn big" id="bWxCancel" type="button">رجوع</button></div>
+    </div>
+    <div class="panel hidden" id="wxView">
+      <div class="row" style="justify-content:space-between;align-items:center;margin:0">
+        <h2 id="wxvTitle" style="margin:0"></h2>
+        <button class="btn ghost" id="bWxBack" type="button">← كل الاختبارات</button>
+      </div>
+      <div class="muted" id="wxvMeta"></div>
+      <div class="row">
+        <button class="btn solid" id="bWxOpen" type="button"></button>
+        <button class="btn" id="bWxLink" type="button">نسخ رابط الطلاب</button>
+        <button class="btn" id="bWxShare" type="button">إرسال الرابط بالواتساب</button>
+        <button class="btn" id="bWxEditQ" type="button">تعديل الأسئلة</button>
+        <button class="btn red" id="bWxDel" type="button">حذف الاختبار</button>
+      </div>
+      <input type="text" id="wxLinkBox" readonly dir="ltr" style="margin-top:8px">
+      <h3 style="margin:18px 0 4px;font-size:18px">التصحيح بـ ChatGPT</h3>
+      <div class="row">
+        <button class="btn solid" id="bWxCopy" type="button">١. نسخ للتصحيح</button>
+        <a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">٢. فتح ChatGPT والصق فيه</a>
+        <button class="btn solid" id="bWxPaste" type="button">٣. لصق نتيجة التصحيح</button>
+      </div>
+      <div class="muted" id="wxCopyMsg">يُنسخ السؤال والإجابة النموذجية وإجابات الطلاب الذين لم تُعتمد نتائجهم، برموز (S1، S2…) بلا أسماء ولا أرقام.</div>
+      <div class="list" id="wxSubs" style="margin-top:14px"></div>
     </div>
   </section>
 
@@ -487,6 +542,30 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <div class="row" style="margin-top:10px"><button class="btn solid big" id="rlSave" type="button">حفظ</button><button class="btn big" id="rlCancel" type="button">رجوع</button></div>
 </div></div>
 
+<!-- لصق نتيجة ChatGPT -->
+<div class="modal hidden" id="mWxPaste"><div class="box wide">
+  <h2>لصق نتيجة التصحيح من ChatGPT</h2>
+  <p class="muted">انسخ ردّ ChatGPT كاملًا والصقه هنا. تُحفظ التصحيحات مقترحةً، ثم تراجع كل طالب وتعتمده.</p>
+  <textarea id="wxPasteBox" dir="ltr" style="width:100%;min-height:260px;font-family:monospace;font-size:14px"></textarea>
+  <div class="err-msg" id="wxPasteErr"></div>
+  <div class="row" style="margin-top:10px"><button class="btn solid big" id="bWxApply" type="button">تطبيق التصحيح</button><button class="btn big" id="bWxPasteClose" type="button">رجوع</button></div>
+</div></div>
+
+<!-- مراجعة تسليم طالب -->
+<div class="modal hidden" id="mWxRev"><div class="box wide">
+  <h2 id="wxrTitle"></h2>
+  <div class="muted" id="wxrMeta"></div>
+  <div id="wxrQs" style="margin-top:10px"></div>
+  <div class="total" id="wxrTotal"></div>
+  <div class="err-msg" id="wxrErr"></div>
+  <div class="row" style="margin-top:10px;position:sticky;bottom:0;background:#fff;padding:8px 0">
+    <button class="btn solid big" id="bWxApprove" type="button">اعتماد ونقل الدرجة إلى الكتابي</button>
+    <button class="btn big" id="bWxSaveDraft" type="button">حفظ دون اعتماد</button>
+    <button class="btn big" id="bWxWa" type="button">إرسال بالواتساب</button>
+    <button class="btn ghost big" id="bWxRevClose" type="button">إغلاق</button>
+  </div>
+</div></div>
+
 <!-- سجل الدخول والنشاط لحساب -->
 <div class="modal hidden" id="mAct"><div class="box wide">
   <h2 id="actTitle"></h2>
@@ -522,6 +601,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
       <label class="f" for="vGender">الجنس</label>
       <select id="vGender"><option value="m">طالب</option><option value="f">طالبة</option></select>
       <label class="f" for="vRiwaya">الرواية</label><input type="text" id="vRiwaya" list="rwList" required><datalist id="rwList"></datalist>
+      <label class="f" for="vCountry">البلد (اختياري، يُكتب بعد الاسم)</label><input type="text" id="vCountry">
       <label class="f" for="vTeacher">اسم المعلم(ة)</label><input type="text" id="vTeacher" required>
       <label class="f" for="vTGender">المعلم</label>
       <select id="vTGender"><option value="f">معلمة</option><option value="m">معلم</option></select>
@@ -572,9 +652,9 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=6292677d"></script>
+<script src="api.js?v=32ef1bb7"></script>
 <script src="frame.js?v=78e0afaf"></script>
-<script src="cert.js?v=6bff0244"></script>
+<script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
 <script src="../lessons.js?v=9e08f266"></script>
 <script>
@@ -632,17 +712,17 @@ addEventListener("online", () => { if (failed.length) scheduleRetry(); });
 addEventListener("beforeunload", e => { if (pending || failed.length) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ───── التنقل بين الشاشات ───── */
-const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
+const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 function show(v) {
   VIEWS.forEach(x => $(x).classList.toggle("hidden", x !== v));
   $("vExam").classList.add("hidden");
   const inApp = me && me.isExaminer;
-  ["bHome", "bWritten", "bRecords", "bReports", "bCerts", "bOut"].forEach(b => $(b).classList.toggle("hidden", !inApp && b !== "bOut"));
+  ["bHome", "bWritten", "bWX", "bRecords", "bReports", "bCerts", "bOut"].forEach(b => $(b).classList.toggle("hidden", !inApp && b !== "bOut"));
   $("bOut").classList.toggle("hidden", !me);
   $("bAdmin").classList.toggle("hidden", !(me && me.isAdmin));
   $("bSettings").classList.toggle("hidden", !(me && me.isAdmin));
 }
-const VIEWS_ALL = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
+const VIEWS_ALL = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 const curView = () => VIEWS_ALL.find(v => !$(v).classList.contains("hidden"));
 function permSummary(m) { if (!m) return ""; if (m.isAdmin) return "الحساب الرئيسي"; const t = [m.can.sessions && "إدارة الجلسات", m.slots.length && "يكتب في: " + slotsText(m.slots), m.can.certs && "الشهادات"].filter(Boolean); return t.length ? t.join("، ") : "عرض فقط"; }
 /* تغيّرت صلاحيات الحساب وهو مفتوح: يُعاد رسم ما يراه فورًا */
@@ -1227,7 +1307,8 @@ function autoCertData(x) {
   const pct = mx ? Math.round(tot / mx * 1000) / 10 : "";
   return Object.assign({}, t, { name: pv.name || stName(x.student_id), gender: pv.gender || "m", riwaya: rwName(x.riwaya_id),
     teacherName: pv.teacherName || t.teacherName || "", teacherGender: pv.teacherGender || t.teacherGender || "f",
-    percent: String(pct), grade: ExamCert.gradeFor(pct, t.gradeMins) || "", date: todayStr(), number: "" });
+    percent: String(pct), grade: ExamCert.gradeFor(pct, t.gradeMins) || "", date: todayStr(), number: "",
+    country: pv.country || ((allStudents.find(s => s.id === x.student_id) || {}).country || "") });
 }
 const CERT_NEED = [["name", "اسم الطالب"], ["riwaya", "الرواية"], ["teacherName", "اسم المعلم(ة)"], ["percent", "الدرجة"], ["grade", "التقدير"], ["date", "التاريخ"]];
 const certMissing = d => CERT_NEED.filter(([k]) => !String(d[k] || "").trim()).map(([, n]) => n);
@@ -1237,7 +1318,7 @@ const TPL_FIELDS = [["tTeachT", "teacherTitle"], ["tMgrT", "managerTitle"], ["tM
 function fillCert() {
   const t = certTemplate();
   const d = certSess ? autoCertData(certSess) : Object.assign({}, t, { name: "", gender: "m", riwaya: "", teacherName: t.teacherName || "", teacherGender: t.teacherGender || "f", percent: "", grade: "", date: todayStr() });
-  $("vName").value = d.name; $("vRiwaya").value = d.riwaya; $("vGender").value = d.gender;
+  $("vName").value = d.name; $("vRiwaya").value = d.riwaya; $("vGender").value = d.gender; $("vCountry").value = d.country || "";
   $("vTeacher").value = d.teacherName; $("vTGender").value = d.teacherGender;
   $("vPercent").value = d.percent; $("vGrade").value = d.grade; $("vDate").value = d.date;
   TPL_FIELDS.forEach(([id, k]) => $(id).value = t[k] || "");
@@ -1272,7 +1353,7 @@ async function openCert(x) {   // x = جلسة اختبار، أو null لشها
 function certData(number) {
   const t = certTemplate();
   TPL_FIELDS.forEach(([id, k]) => t[k] = $(id).value.trim());
-  return Object.assign({}, t, { name: $("vName").value.trim(), gender: $("vGender").value, riwaya: $("vRiwaya").value.trim(),
+  return Object.assign({}, t, { name: $("vName").value.trim(), gender: $("vGender").value, riwaya: $("vRiwaya").value.trim(), country: $("vCountry").value.trim(),
     teacherName: $("vTeacher").value.trim(), teacherGender: $("vTGender").value, percent: $("vPercent").value.trim(),
     grade: $("vGrade").value.trim(), date: $("vDate").value.trim(), number: number || "" });
 }
@@ -1678,6 +1759,216 @@ async function renderSettings() {
   });
   renderOnline();
 }
+/* ───── الاختبار الكتابي ───── */
+let wxAll = [], wxCur = null, wxSubs = [], wxDraft = null, wxRev = null;
+$("bWX").onclick = () => { show("vWX"); wxShowList(); };
+const wxPanels = id => ["wxListPanel", "wxEdit", "wxView"].forEach(p => $(p).classList.toggle("hidden", p !== id));
+const wxTotal = qs => qs.reduce((a, q) => a + (+q.points || 0), 0);
+const wxUrl = e => location.href.replace(/index\.html.*$|\?.*$|#.*$/, "").replace(/\/?$/, "/") + "written.html?t=" + e.token + (window.ExamApi.mock ? "&mock=1" : "");
+const wxStatus = w => w.status === "approved" ? '<span class="tag graded">معتمد</span>' : w.status === "graded" ? '<span class="tag open">مصحَّح، بانتظار الاعتماد</span>' : '<span class="tag">بانتظار التصحيح</span>';
+async function wxShowList() {
+  wxPanels("wxListPanel"); $("bWxNew").classList.toggle("hidden", !can("sessions"));
+  $("wxList").innerHTML = '<span class="muted">جارٍ التحميل…</span>';
+  try { wxAll = await api.listWrittenExams(); } catch (e) { $("wxList").innerHTML = '<span class="err-msg">' + esc(e.message) + (/written_exams|schema cache/.test(e.message) ? " — شغّل ملف «تحديث_حسابات_اللجنة.sql» الجديد في Supabase" : "") + "</span>"; return; }
+  $("wxList").innerHTML = wxAll.length ? "" : '<span class="muted">لا اختبارات كتابية بعد.</span>';
+  wxAll.forEach(e => { const d = document.createElement("div"); d.className = "item";
+    d.innerHTML = '<div class="grow"><b>' + esc(e.title) + "</b> " + (e.is_open ? '<span class="tag on">مفتوح للطلاب</span>' : '<span class="tag">مغلق</span>') +
+      '<div class="muted">' + esc(e.cohort || "كل الدفعات") + " • " + (e.questions || []).length + " سؤالًا • الدرجة الكاملة " + fmtN(wxTotal(e.questions || [])) + "</div></div>";
+    const b = document.createElement("button"); b.className = "btn solid"; b.type = "button"; b.textContent = "فتح"; b.onclick = () => wxOpen(e.id); d.appendChild(b); $("wxList").appendChild(d); });
+}
+/* محرّر الأسئلة */
+function wxEditor(e) {
+  wxDraft = JSON.parse(JSON.stringify(e || { title: "", cohort: "", questions: [] }));
+  $("wxEditTitle").textContent = e && e.id ? "تعديل: " + e.title : "اختبار كتابي جديد";
+  $("wxTitle").value = wxDraft.title; const cos = [...new Set(allStudents.map(s => s.cohort || ""))].filter(Boolean);
+  $("wxCohort").innerHTML = '<option value="">كل الدفعات</option>' + cos.map(c => '<option value="' + esc(c) + '">' + esc(c) + "</option>").join(""); $("wxCohort").value = wxDraft.cohort || "";
+  $("wxErr").textContent = ""; wxDrawQs(); wxPanels("wxEdit");
+}
+function wxDrawQs() {
+  const box = $("wxQs"); box.innerHTML = "";
+  wxDraft.questions.forEach((q, i) => {
+    const d = document.createElement("div"); d.className = "wxq";
+    d.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center"><b>السؤال ' + (i + 1) + (q.type === "mcq" ? " (اختيار من متعدد)" : " (مقالي)") + '</b><span class="row" style="margin:0">' +
+      '<label style="font-weight:600">الدرجة <input type="number" min="0" step="any" data-k="points" value="' + esc(q.points) + '" style="width:80px;min-height:40px"></label>' +
+      '<button class="btn" type="button" data-a="up">↑</button><button class="btn" type="button" data-a="down">↓</button><button class="btn red" type="button" data-a="del">حذف</button></span></div>' +
+      '<label class="f">نص السؤال</label><textarea data-k="text">' + esc(q.text) + "</textarea>" +
+      (q.type === "mcq" ? '<label class="f">الخيارات (خيار في كل سطر)</label><textarea data-k="options">' + esc((q.options || []).join("\n")) + '</textarea><label class="f">الخيار الصحيح</label><select data-k="correct"></select>'
+        : '<label class="f">الإجابة النموذجية (يقارن ChatGPT المعنى لا النص)</label><textarea data-k="model">' + esc(q.model) + "</textarea>");
+    const syncSel = () => { const sel = d.querySelector('[data-k="correct"]'); if (!sel) return; sel.innerHTML = (q.options || []).map((o, k) => '<option value="' + k + '"' + (String(q.correct) === String(k) ? " selected" : "") + ">" + esc(o) + "</option>").join(""); };
+    syncSel();
+    d.addEventListener("input", ev => { const k = ev.target.dataset.k; if (!k) return;
+      if (k === "points") q.points = ev.target.value === "" ? "" : +ev.target.value;
+      else if (k === "options") { q.options = ev.target.value.split("\n").map(x => x.trim()).filter(Boolean); if (+q.correct >= q.options.length) q.correct = "0"; syncSel(); }
+      else q[k] = k === "correct" ? ev.target.value : ev.target.value; wxSum(); });
+    d.addEventListener("change", ev => { if (ev.target.dataset.k === "correct") q.correct = ev.target.value; });
+    d.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const a = b.dataset.a, L = wxDraft.questions;
+      if (a === "del") { if (!confirm("حذف السؤال " + (i + 1) + "؟")) return; L.splice(i, 1); } else if (a === "up" && i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]]; else if (a === "down" && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]]; wxDrawQs(); });
+    box.appendChild(d);
+  });
+  wxSum();
+}
+const wxSum = () => { $("wxTotal").textContent = wxDraft.questions.length + " سؤالًا • الدرجة الكاملة للاختبار: " + fmtN(wxTotal(wxDraft.questions)) + " (تُحوَّل إلى الكتابي من " + fmtN(gradeMax().w) + ")"; };
+const wxNewId = () => "q" + Math.random().toString(36).slice(2, 8);
+$("bWxNew").onclick = () => wxEditor(null);
+$("bWxAddT").onclick = () => { wxDraft.questions.push({ id: wxNewId(), type: "text", text: "", model: "", points: 1 }); wxDrawQs(); };
+$("bWxAddM").onclick = () => { wxDraft.questions.push({ id: wxNewId(), type: "mcq", text: "", options: [], correct: "0", points: 1 }); wxDrawQs(); };
+$("bWxCancel").onclick = () => wxDraft && wxDraft.id ? wxOpen(wxDraft.id) : wxShowList();
+$("bWxSave").onclick = async () => {
+  wxDraft.title = $("wxTitle").value.trim(); wxDraft.cohort = $("wxCohort").value;
+  const bad = !wxDraft.title ? "اكتب عنوان الاختبار" : !wxDraft.questions.length ? "أضف سؤالًا واحدًا على الأقل" :
+    wxDraft.questions.map((q, i) => !String(q.text || "").trim() ? "اكتب نص السؤال " + (i + 1) : !(+q.points > 0) ? "اكتب درجة السؤال " + (i + 1) :
+      q.type === "mcq" ? ((q.options || []).length < 2 ? "اكتب خيارين على الأقل للسؤال " + (i + 1) : "") : !String(q.model || "").trim() ? "اكتب الإجابة النموذجية للسؤال " + (i + 1) : "").find(Boolean);
+  if (bad) { $("wxErr").textContent = bad; return; }
+  if (wxDraft.id && wxSubs.length && wxCur && wxCur.id === wxDraft.id && !confirm("لهذا الاختبار تسليمات. تعديل الأسئلة قد لا يناسب ما أجاب عنه الطلاب. هل تريد الحفظ؟")) return;
+  $("bWxSave").disabled = true;
+  try { const e = await api.saveWrittenExam(wxDraft); await wxOpen(e.id); } catch (e) { $("wxErr").textContent = "لم يُحفظ: " + e.message; } finally { $("bWxSave").disabled = false; }
+};
+/* صفحة الاختبار: الرابط والتسليمات */
+async function wxOpen(id) {
+  wxAll = await api.listWrittenExams(); wxCur = wxAll.find(e => e.id === id); if (!wxCur) return wxShowList();
+  wxPanels("wxView"); $("wxvTitle").textContent = wxCur.title;
+  $("wxvMeta").textContent = (wxCur.cohort || "كل الدفعات") + " • " + wxCur.questions.length + " سؤالًا • الدرجة الكاملة " + fmtN(wxTotal(wxCur.questions));
+  $("bWxOpen").textContent = wxCur.is_open ? "إغلاق الاختبار" : "فتح الاختبار للطلاب"; $("bWxOpen").className = "btn " + (wxCur.is_open ? "red" : "solid");
+  ["bWxOpen", "bWxEditQ", "bWxDel", "bWxCopy", "bWxPaste"].forEach(b => $(b).classList.toggle("hidden", !can("sessions")));
+  $("wxLinkBox").value = wxUrl(wxCur);
+  await wxLoadSubs();
+}
+async function wxLoadSubs() {
+  try { wxSubs = await api.listWrittenSubs(wxCur.id); } catch (e) { $("wxSubs").innerHTML = '<span class="err-msg">' + esc(e.message) + "</span>"; return; }
+  const box = $("wxSubs"); box.innerHTML = wxSubs.length ? "" : '<span class="muted">لم يرسل أحد بعد.</span>';
+  const done = wxSubs.filter(w => w.status === "approved").length;
+  if (wxSubs.length) box.insertAdjacentHTML("beforeend", '<div class="muted">التسليمات: ' + wxSubs.length + " • معتمدة: " + done + " • بانتظار: " + (wxSubs.length - done) + "</div>");
+  wxSubs.forEach(w => { const d = document.createElement("div"); d.className = "item";
+    d.innerHTML = '<div class="grow"><b>' + esc(stName(w.student_id)) + "</b> " + wxStatus(w) + '<div class="muted">' + esc(w.country) + ' • <bdi dir="ltr">' + esc(w.phone) + "</bdi> • " + esc(fmtTime(w.submitted_at)) +
+      (w.status === "approved" ? " • الدرجة " + fmtN(w.score) + " من " + fmtN(w.total) : "") + "</div></div>";
+    const b = document.createElement("button"); b.className = "btn solid"; b.type = "button"; b.textContent = "مراجعة"; b.onclick = () => wxReview(w.id); d.appendChild(b);
+    if (w.status !== "submitted") { const wa = document.createElement("button"); wa.className = "btn"; wa.type = "button"; wa.textContent = "واتساب"; wa.onclick = () => wxWhatsApp(w); d.appendChild(wa); }
+    if (can("sessions")) { const del = document.createElement("button"); del.className = "btn red"; del.type = "button"; del.textContent = "حذف";
+      del.onclick = async () => { if (!confirm("حذف تسليم " + stName(w.student_id) + "؟ يستطيع الطالب الإرسال من جديد. (لا تتغير درجة الكتابي المعتمدة)")) return; try { await api.deleteWrittenSub(w.id); await wxLoadSubs(); } catch (e) { alert(e.message); } }; d.appendChild(del); }
+    box.appendChild(d); });
+}
+$("bWxBack").onclick = wxShowList;
+$("bWxEditQ").onclick = () => wxEditor(wxCur);
+$("bWxOpen").onclick = async () => { try { await api.saveWrittenExam(Object.assign({}, wxCur, { is_open: !wxCur.is_open })); await wxOpen(wxCur.id); } catch (e) { alert(e.message); } };
+$("bWxDel").onclick = async () => { if (!confirm("حذف الاختبار «" + wxCur.title + "» وكل تسليماته؟ لا تتغير درجات الكتابي المعتمدة.")) return; try { await api.deleteWrittenExam(wxCur.id); wxShowList(); } catch (e) { alert(e.message); } };
+const copyText = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); let okk = false; try { okk = document.execCommand("copy"); } catch (x) {} ta.remove(); return okk; } };
+$("bWxLink").onclick = async () => { $("wxLinkBox").select(); $("bWxLink").textContent = (await copyText($("wxLinkBox").value)) ? "✓ نُسخ الرابط" : "انسخ الرابط من الخانة"; setTimeout(() => $("bWxLink").textContent = "نسخ رابط الطلاب", 2500); };
+$("bWxShare").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent("السلام عليكم ورحمة الله\nرابط " + wxCur.title + ":\n" + wxUrl(wxCur) + "\nاختر اسمك واكتب بلدك ورقم الواتساب ثم أجب. بالتوفيق."), "_blank");
+/* ١. نسخ للتصحيح: نص جاهز لـ ChatGPT، برموز بلا أسماء */
+$("bWxCopy").onclick = async () => {
+  const pend = wxSubs.filter(w => w.status !== "approved"), tq = wxCur.questions.filter(q => q.type !== "mcq");
+  if (!pend.length) { $("wxCopyMsg").textContent = "لا تسليمات بانتظار التصحيح."; return; }
+  if (!tq.length) { $("wxCopyMsg").textContent = "كل الأسئلة اختيار من متعدد وقد صُحّحت تلقائيًا. راجع واعتمد."; return; }
+  const map = {}; pend.forEach((w, i) => map["S" + (i + 1)] = w.id);
+  try { localStorage.setItem("wx-map-" + wxCur.id, JSON.stringify(map)); } catch (e) {}
+  const lines = ["أنت مصحِّح لاختبار كتابي بعنوان «" + wxCur.title + "» في علم التجويد والتهجي.",
+    "صحّح بالمعنى لا بالنص: إن أدّت إجابة الطالب معنى الإجابة النموذجية فهي صحيحة ولو اختلفت الألفاظ. أعطِ لكل سؤال درجة من 0 إلى درجته الكاملة (ويجوز جزء من الدرجة للإجابة الناقصة)، واكتب تصحيحًا قصيرًا مفيدًا للطالب بالعربية إن كان في إجابته خطأ أو نقص، واتركه فارغًا إن كانت كاملة. الإجابة الفارغة درجتها 0.",
+    "أعد النتيجة بصيغة JSON فقط داخل كتلة كود واحدة، بلا أي كلام آخر، بهذا الشكل تمامًا:",
+    '{"results":[{"s":"S1","q":"' + tq[0].id + '","points":2,"correct":true,"correction":""}]}',
+    'حيث "s" رمز الطالب، و"q" رمز السؤال، و"correct" تكون true إن كانت الإجابة صحيحة في معناها و false إن كانت خاطئة. أعطِ نتيجة لكل طالب ولكل سؤال مما يلي.', "",
+    "الأسئلة والإجابات النموذجية:"];
+  tq.forEach(q => lines.push("[" + q.id + "] (الدرجة الكاملة " + fmtN(q.points) + ") السؤال: " + q.text, "    الإجابة النموذجية: " + q.model));
+  lines.push("", "إجابات الطلاب:");
+  pend.forEach((w, i) => { lines.push("الطالب S" + (i + 1) + ":"); tq.forEach(q => lines.push("  [" + q.id + "] " + (String((w.answers || {})[q.id] || "").trim() || "(فارغة)"))); });
+  const okk = await copyText(lines.join("\n"));
+  $("wxCopyMsg").textContent = okk ? "✓ نُسخت إجابات " + pend.length + " طالبًا. افتح ChatGPT والصقها، ثم انسخ ردّه كاملًا واضغط «لصق نتيجة التصحيح»." : "تعذّر النسخ تلقائيًا في هذا المتصفح.";
+};
+/* ٣. لصق نتيجة التصحيح */
+$("bWxPaste").onclick = () => { $("wxPasteBox").value = ""; $("wxPasteErr").textContent = ""; $("mWxPaste").classList.remove("hidden"); setTimeout(() => $("wxPasteBox").focus(), 50); };
+$("bWxPasteClose").onclick = () => $("mWxPaste").classList.add("hidden");
+function wxParse(t) {
+  t = String(t || "").replace(/```(?:json)?/gi, "").trim();
+  const a = t.indexOf("{"), b = t.lastIndexOf("}"), a2 = t.indexOf("["), b2 = t.lastIndexOf("]");
+  let j = null; try { j = JSON.parse(t.slice(a, b + 1)); } catch (e) { try { j = { results: JSON.parse(t.slice(a2, b2 + 1)) }; } catch (x) {} }
+  if (!j) throw new Error("لم أجد نتيجة بصيغة JSON في النص. انسخ ردّ ChatGPT كاملًا.");
+  const r = Array.isArray(j) ? j : j.results; if (!Array.isArray(r)) throw new Error("صيغة الرد غير متوقعة: لا توجد قائمة results.");
+  return r;
+}
+$("bWxApply").onclick = async () => {
+  let res; try { res = wxParse($("wxPasteBox").value); } catch (e) { $("wxPasteErr").textContent = e.message; return; }
+  let map = {}; try { map = JSON.parse(localStorage.getItem("wx-map-" + wxCur.id) || "{}"); } catch (e) {}
+  if (!Object.keys(map).length) { $("wxPasteErr").textContent = "اضغط «نسخ للتصحيح» أولًا من هذا الجهاز، ثم الصق الرد."; return; }
+  const qs = {}; wxCur.questions.forEach(q => qs[q.id] = q);
+  const by = {}; let skipped = 0, clamped = 0;
+  res.forEach(r => { const sid = map[String(r.s || r.student || "").trim().toUpperCase()], q = qs[String(r.q || r.question || "").trim()];
+    if (!sid || !q || q.type === "mcq") { skipped++; return; }
+    let p = Number(r.points); if (isNaN(p)) { skipped++; return; } if (p < 0) { p = 0; clamped++; } if (p > +q.points) { p = +q.points; clamped++; }
+    (by[sid] = by[sid] || {})[q.id] = { correct: r.correct === true || r.correct === "true", points: Math.round(p * 100) / 100, correction: String(r.correction || "").trim(), ai: true }; });
+  const ids = Object.keys(by); if (!ids.length) { $("wxPasteErr").textContent = "لم تطابق أي نتيجة رموز الطلاب أو الأسئلة. تأكد أنك لصقت ردّ آخر نسخ."; return; }
+  $("bWxApply").disabled = true; let n = 0;
+  try {
+    for (const id of ids) { const w = wxSubs.find(x => x.id === id); if (!w || w.status === "approved") continue;
+      const g = Object.assign({}, w.grading || {}, by[id]); const full = wxCur.questions.every(q => g[q.id] && typeof g[q.id].points === "number");
+      await api.saveWrittenGrading(id, g, full ? "graded" : "submitted"); n++; }
+    $("mWxPaste").classList.add("hidden");
+    await wxLoadSubs();
+    alert("طُبّق التصحيح على " + n + " طالبًا." + (skipped ? "\nتُركت " + skipped + " نتيجة لم تطابق." : "") + (clamped ? "\nعُدّلت " + clamped + " درجة كانت خارج الحد." : "") + "\nراجع كل طالب ثم اعتمده.");
+  } catch (e) { $("wxPasteErr").textContent = "توقف: " + e.message; } finally { $("bWxApply").disabled = false; }
+};
+/* مراجعة طالب: ✓ أو ✗ والدرجة والتصحيح لكل سؤال */
+function wxReview(id) {
+  const w = wxSubs.find(x => x.id === id); if (!w) return;
+  wxRev = { w, g: JSON.parse(JSON.stringify(w.grading || {})) };
+  $("wxrTitle").textContent = stName(w.student_id) + " — " + wxCur.title;
+  $("wxrMeta").innerHTML = esc(w.country) + ' • <bdi dir="ltr">' + esc(w.phone) + "</bdi> • أُرسل " + esc(fmtTime(w.submitted_at)) + " • " + wxStatus(w);
+  const ro = w.status === "approved" || !can("sessions");
+  const box = $("wxrQs"); box.innerHTML = "";
+  wxCur.questions.forEach((q, i) => {
+    const g = wxRev.g[q.id] || (wxRev.g[q.id] = { correct: null, points: null, correction: "" }), a = (w.answers || {})[q.id];
+    const ans = q.type === "mcq" ? (a != null ? (q.options || [])[+a] || "" : "") : a || "";
+    const d = document.createElement("div"); d.className = "rv";
+    d.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin:0"><b>' + (i + 1) + ". " + esc(q.text) + '</b><span class="mark"></span></div>' +
+      '<div class="ans">' + (ans ? esc(ans) : '<span class="muted">(لم يُجب)</span>') + "</div>" +
+      '<div class="model">' + (q.type === "mcq" ? "الصحيح: " + esc((q.options || [])[+q.correct] || "") : "النموذجية: " + esc(q.model)) + "</div>" +
+      '<div class="row" style="align-items:center"><span class="tg"><button type="button" class="btn okb">✓ صحيحة</button><button type="button" class="btn nob">✗ خاطئة</button></span>' +
+      '<label style="font-weight:600">الدرجة <input type="number" step="any" min="0" max="' + esc(q.points) + '" style="width:90px;min-height:40px"> من ' + fmtN(q.points) + "</label>" + (g.ai ? ' <span class="muted">(اقتراح ChatGPT)</span>' : g.auto ? ' <span class="muted">(تلقائي)</span>' : "") + "</div>" +
+      '<label class="f">التصحيح للطالب</label><textarea style="width:100%;min-height:60px"></textarea>';
+    const pin = d.querySelector("input"), ta = d.querySelector("textarea"), okb = d.querySelector(".okb"), nob = d.querySelector(".nob"), mk = d.querySelector(".mark");
+    const draw = () => { d.className = "rv" + (g.correct === true ? " ok" : g.correct === false ? " no" : ""); mk.className = "mark " + (g.correct === true ? "ok" : g.correct === false ? "no" : "");
+      mk.textContent = g.correct === true ? "✓" : g.correct === false ? "✗" : "؟"; okb.classList.toggle("on", g.correct === true); nob.classList.toggle("on", g.correct === false); wxRevTotal(); };
+    pin.value = g.points == null ? "" : g.points; ta.value = g.correction || "";
+    okb.onclick = () => { g.correct = true; if (g.points == null || g.points === 0) { g.points = +q.points; pin.value = g.points; } draw(); };
+    nob.onclick = () => { g.correct = false; if (g.points == null || g.points === +q.points) { g.points = 0; pin.value = 0; } draw(); };
+    pin.oninput = () => { g.points = pin.value === "" ? null : Math.max(0, Math.min(+q.points, +pin.value)); wxRevTotal(); };
+    ta.oninput = () => { g.correction = ta.value; };
+    [pin, ta, okb, nob].forEach(el => el.disabled = ro);
+    draw(); box.appendChild(d);
+  });
+  $("bWxApprove").classList.toggle("hidden", ro); $("bWxSaveDraft").classList.toggle("hidden", ro);
+  $("wxrErr").textContent = ""; $("mWxRev").classList.remove("hidden");
+}
+function wxRevTotal() {
+  const qs = wxCur.questions, tot = wxTotal(qs), sc = qs.reduce((a, q) => a + (+((wxRev.g[q.id] || {}).points) || 0), 0), left = qs.filter(q => typeof (wxRev.g[q.id] || {}).points !== "number").length;
+  const wm = gradeMax().w;
+  $("wxrTotal").textContent = "الدرجة: " + fmtN(sc) + " من " + fmtN(tot) + (wm != null && tot ? " ← الكتابي " + fmtN(Math.round(sc / tot * wm * 100) / 100) + " من " + fmtN(wm) : "") + (left ? " • بقي " + left + " سؤالًا بلا درجة" : "");
+}
+$("bWxRevClose").onclick = () => $("mWxRev").classList.add("hidden");
+$("bWxSaveDraft").onclick = async () => { const full = wxCur.questions.every(q => typeof (wxRev.g[q.id] || {}).points === "number");
+  try { await api.saveWrittenGrading(wxRev.w.id, wxRev.g, full ? "graded" : "submitted"); $("mWxRev").classList.add("hidden"); await wxLoadSubs(); } catch (e) { $("wxrErr").textContent = e.message; } };
+$("bWxApprove").onclick = async () => {
+  const left = wxCur.questions.filter(q => typeof (wxRev.g[q.id] || {}).points !== "number");
+  if (left.length) { $("wxrErr").textContent = "اكتب درجة كل سؤال أولًا (بقي " + left.length + ")."; return; }
+  $("bWxApprove").disabled = true;
+  try { const r = await api.approveWritten(wxRev.w.id, wxRev.g);
+    $("mWxRev").classList.add("hidden"); await wxLoadSubs(); await loadBasics();
+    const w = wxSubs.find(x => x.id === wxRev.w.id);
+    if (confirm("اعتُمد: " + fmtN(r.score) + " من " + fmtN(r.total) + "، ونُقلت إلى الكتابي: " + fmtN(r.written) + " من " + fmtN(r.written_max) + ".\n\nإرسال التصحيح للطالب بالواتساب الآن؟") && w) wxWhatsApp(w);
+  } catch (e) { $("wxrErr").textContent = "لم يُعتمد: " + e.message; } finally { $("bWxApprove").disabled = false; }
+};
+$("bWxWa").onclick = () => { const w = Object.assign({}, wxRev.w, { grading: wxRev.g }); wxWhatsApp(w); };
+/* رسالة الواتساب: كل إجابة وتصحيحها */
+function wxWhatsApp(w) {
+  const qs = wxCur.questions, g = w.grading || {}, sc = qs.reduce((a, q) => a + (+((g[q.id] || {}).points) || 0), 0);
+  const lines = ["السلام عليكم ورحمة الله وبركاته", stName(w.student_id), "", "تصحيح " + wxCur.title + ": " + fmtN(sc) + " من " + fmtN(wxTotal(qs)), ""];
+  qs.forEach((q, i) => { const x = g[q.id] || {}, a = (w.answers || {})[q.id], ans = q.type === "mcq" ? (a != null ? (q.options || [])[+a] || "" : "") : a || "";
+    lines.push((i + 1) + ") " + q.text, "إجابتك: " + (ans || "(لم تُجب)"), (x.correct === true ? "✅ صحيحة" : x.correct === false ? "❌ خاطئة" : "—") + " (" + fmtN(x.points || 0) + " من " + fmtN(q.points) + ")");
+    if (x.correction) lines.push("التصحيح: " + x.correction); lines.push(""); });
+  lines.push("بارك الله فيك ونفع بك.");
+  const num_ = String(w.phone || "").replace(/[^0-9]/g, "");
+  if (!num_) { alert("لا يوجد رقم واتساب لهذا الطالب."); return; }
+  window.open("https://wa.me/" + num_ + "?text=" + encodeURIComponent(lines.join("\n")), "_blank");
+}
+
 /* ───── من في المنصة، وسجل الدخول والنشاط ───── */
 let presenceAll = [];
 const ONLINE_MS = 70000;
@@ -1732,6 +2023,8 @@ function actText(a) {
     case "cert_issue": return "أصدر الشهادة رقم " + x.number + (x.name ? " لـ " + x.name : "");
     case "written_set": return "درجة الكتابي لـ " + st + ": " + (x.score == null ? "مُسحت" : fmtN(x.score)) + (x.old != null ? " (كانت " + fmtN(x.old) + ")" : "");
     case "student_edit": return "عدّل بيانات الطالب " + (x.name || st);
+    case "written_approve": return "اعتمد تصحيح «" + (x.exam || "الاختبار الكتابي") + "» لـ " + stName(x.student) + ": " + fmtN(x.score) + " من " + fmtN(x.total) + " ← الكتابي " + fmtN(x.written);
+    case "written_reset": return "حذف تسليم الاختبار الكتابي لـ " + st + (x.exam ? " («" + x.exam + "»)" : "");
     case "account_create": return "أنشأ حساب " + (x.name || accName(x.target));
     case "account_update": return "غيّر صلاحيات حساب " + (x.name || accName(x.target));
     case "account_disable": return "عطّل حساب " + (x.name || accName(x.target));

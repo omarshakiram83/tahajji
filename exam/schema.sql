@@ -737,6 +737,146 @@ end $$;
 drop trigger if exists examiners_act on public.examiners;
 create trigger examiners_act after insert or update on public.examiners for each row execute function public.act_examiner();
 
+-- ───────────── الاختبار الكتابي ─────────────
+-- بيانات الطالب التي يكتبها في الاختبار الكتابي: البلد (للشهادة) ورقم الواتساب (لإرسال التصحيح)
+alter table public.students add column if not exists country text;
+alter table public.students add column if not exists phone   text;
+
+-- الاختبار: أسئلته وإجاباته النموذجية (لا يراها الطالب)، ورابط واحد يفتحه الممتحن ويغلقه
+create table if not exists public.written_exams (
+  id         uuid primary key default gen_random_uuid(),
+  title      text not null,
+  cohort     text not null default '',
+  questions  jsonb not null default '[]'::jsonb,   -- [{id, type: text|mcq, text, model, options, correct, points}]
+  token      text not null unique default encode(gen_random_bytes(24), 'hex'),
+  is_open    boolean not null default false,
+  created_by uuid references auth.users(id) default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.written_exams enable row level security;
+drop policy if exists we_read on public.written_exams;
+create policy we_read on public.written_exams for select to authenticated using (public.is_examiner());
+drop policy if exists we_write on public.written_exams;
+create policy we_write on public.written_exams for all to authenticated using (public.can('sessions')) with check (public.can('sessions'));
+
+-- تسليم الطالب: مرة واحدة لكل طالب في كل اختبار. التصحيح يقترحه ChatGPT ثم يعتمده الممتحن.
+create table if not exists public.written_submissions (
+  id           uuid primary key default gen_random_uuid(),
+  exam_id      uuid not null references public.written_exams(id) on delete cascade,
+  student_id   uuid not null references public.students(id) on delete restrict,
+  country      text not null default '',
+  phone        text not null default '',
+  answers      jsonb not null default '{}'::jsonb,     -- {qid: إجابة}
+  grading      jsonb not null default '{}'::jsonb,     -- {qid: {correct, points, correction}}
+  status       text not null default 'submitted' check (status in ('submitted', 'graded', 'approved')),
+  score        numeric,
+  total        numeric,
+  submitted_at timestamptz not null default now(),
+  approved_by  uuid references auth.users(id),
+  approved_at  timestamptz,
+  unique (exam_id, student_id)
+);
+alter table public.written_submissions enable row level security;
+drop policy if exists ws_read on public.written_submissions;
+create policy ws_read on public.written_submissions for select to authenticated using (public.is_examiner());
+drop policy if exists ws_upd on public.written_submissions;
+create policy ws_upd on public.written_submissions for update to authenticated using (public.can('sessions')) with check (public.can('sessions'));
+drop policy if exists ws_del on public.written_submissions;
+create policy ws_del on public.written_submissions for delete to authenticated using (public.can('sessions'));
+
+-- الأسئلة كما يراها الطالب: بلا إجابات نموذجية ولا الإجابة الصحيحة
+create or replace function public.written_public_questions(q jsonb) returns jsonb language sql immutable as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', x->>'id', 'type', coalesce(x->>'type', 'text'), 'text', x->>'text',
+    'options', coalesce(x->'options', '[]'::jsonb), 'points', x->'points') order by ord), '[]'::jsonb)
+  from jsonb_array_elements(coalesce(q, '[]'::jsonb)) with ordinality as t(x, ord)
+$$;
+
+-- صفحة الطالب (بلا دخول): الاختبار برابطه، وأسماء الدفعة
+create or replace function public.written_exam_for(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare e record;
+begin
+  select * into e from public.written_exams where token = p_token;
+  if not found then return null; end if;
+  if not e.is_open then return jsonb_build_object('closed', true, 'title', e.title); end if;
+  return jsonb_build_object('title', e.title, 'questions', public.written_public_questions(e.questions),
+    'students', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name,
+                   'done', exists (select 1 from public.written_submissions w where w.exam_id = e.id and w.student_id = s.id)) order by s.created_at), '[]'::jsonb)
+                 from public.students s where s.active and (e.cohort = '' or coalesce(s.cohort, '') = e.cohort)));
+end $$;
+grant execute on function public.written_exam_for(text) to anon, authenticated;
+
+-- إرسال الاختبار: مرة واحدة لكل طالب، والاختيار من متعدد يُصحَّح فورًا
+create or replace function public.written_submit(p_token text, p_student uuid, p_country text, p_phone text, p_answers jsonb) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare e record; ph text := regexp_replace(coalesce(p_phone, ''), '[^0-9+]', '', 'g'); q jsonb; g jsonb := '{}'::jsonb; a text; tot numeric := 0;
+begin
+  select * into e from public.written_exams where token = p_token;
+  if not found then raise exception 'رابط الاختبار غير صالح'; end if;
+  if not e.is_open then raise exception 'الاختبار مغلق الآن'; end if;
+  if not exists (select 1 from public.students s where s.id = p_student and s.active and (e.cohort = '' or coalesce(s.cohort, '') = e.cohort)) then
+    raise exception 'اختر اسمك من القائمة'; end if;
+  if exists (select 1 from public.written_submissions where exam_id = e.id and student_id = p_student) then
+    raise exception 'أُرسل اختبار بهذا الاسم من قبل. إن لم تكن أنت من أرسله فأخبر الممتحن.'; end if;
+  if coalesce(btrim(p_country), '') = '' then raise exception 'اكتب اسم بلدك'; end if;
+  if ph !~ '^\+[0-9]{8,15}$' then raise exception 'اكتب رقم الواتساب مع رمز الدولة، مثل +9665xxxxxxxx'; end if;
+  if pg_column_size(p_answers) > 200000 then raise exception 'الإجابات طويلة جدًا'; end if;
+  for q in select * from jsonb_array_elements(e.questions) loop
+    tot := tot + coalesce((q->>'points')::numeric, 0);
+    if coalesce(q->>'type', 'text') = 'mcq' then
+      a := p_answers->>(q->>'id');
+      g := g || jsonb_build_object(q->>'id', jsonb_build_object('correct', a is not null and a = q->>'correct',
+             'points', case when a is not null and a = q->>'correct' then coalesce((q->>'points')::numeric, 0) else 0 end,
+             'correction', case when a is not null and a = q->>'correct' then '' else 'الصحيح: ' || coalesce(q->'options'->>((q->>'correct')::int), '') end, 'auto', true));
+    end if;
+  end loop;
+  insert into public.written_submissions (exam_id, student_id, country, phone, answers, grading, total)
+  values (e.id, p_student, left(btrim(p_country), 60), ph, coalesce(p_answers, '{}'::jsonb), g, tot);
+  update public.students set country = left(btrim(p_country), 60), phone = ph where id = p_student;
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function public.written_submit(text, uuid, text, text, jsonb) to anon, authenticated;
+
+-- اعتماد التصحيح: يحسب الخادم الدرجة من التصحيح، وينقلها إلى درجة الكتابي للطالب
+create or replace function public.written_approve(p_sub uuid, p_grading jsonb) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare w record; e record; q jsonb; gq jsonb; pts numeric; mx numeric; sc numeric := 0; tot numeric := 0; wm numeric; wr numeric; missing text[] := '{}';
+begin
+  if not public.can('sessions') then raise exception 'ليست لك صلاحية اعتماد التصحيح'; end if;
+  select * into w from public.written_submissions where id = p_sub for update; if not found then raise exception 'التسليم غير موجود'; end if;
+  select * into e from public.written_exams where id = w.exam_id;
+  for q in select * from jsonb_array_elements(e.questions) loop
+    mx := coalesce((q->>'points')::numeric, 0); tot := tot + mx; gq := p_grading->(q->>'id');
+    if gq is null or gq->'points' is null or jsonb_typeof(gq->'points') <> 'number' then missing := missing || (q->>'id');
+    else pts := (gq->>'points')::numeric;
+      if pts < 0 or pts > mx then raise exception 'درجة السؤال يجب أن تكون بين 0 و%', mx; end if;
+      sc := sc + pts; end if;
+  end loop;
+  if array_length(missing, 1) > 0 then raise exception 'لم تُصحَّح كل الأسئلة بعد'; end if;
+  select written_max into wm from public.settings where id = 1;
+  if wm is null then raise exception 'لم تُضبط الدرجة الكاملة للكتابي بعد'; end if;
+  wr := case when tot > 0 then round(sc / tot * wm, 2) else 0 end;
+  update public.written_submissions set grading = p_grading, score = sc, total = tot, status = 'approved', approved_by = auth.uid(), approved_at = now() where id = p_sub;
+  update public.students set written = wr where id = w.student_id;
+  perform public.log_act('written_approve', null, jsonb_build_object('exam', e.title, 'score', sc, 'total', tot, 'written', wr, 'student', w.student_id));
+  return jsonb_build_object('score', sc, 'total', tot, 'written', wr, 'written_max', wm);
+end $$;
+revoke all on function public.written_approve(uuid, jsonb) from public, anon;
+grant execute on function public.written_approve(uuid, jsonb) to authenticated;
+
+-- سجل النشاط: التسليمات والاعتماد
+create or replace function public.act_written() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' and auth.uid() is not null then
+    insert into public.activity_log (user_id, action, student_id, details) values (auth.uid(), 'written_reset', old.student_id, jsonb_build_object('exam', (select title from public.written_exams where id = old.exam_id)));
+  end if;
+  return null;
+end $$;
+drop trigger if exists written_act on public.written_submissions;
+create trigger written_act after delete on public.written_submissions for each row execute function public.act_written();
+
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users
 insert into public.examiners (user_id, display_name, is_admin)
