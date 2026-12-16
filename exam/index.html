@@ -682,7 +682,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=9639bde1"></script>
+<script src="api.js?v=99d79f6f"></script>
 <script src="frame.js?v=5cbed8d9"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -879,7 +879,7 @@ function askFullName(force) {
     $("fName").onsubmit = async e => {
       e.preventDefault(); const n = cleanName($("fnInput").value);
       if (!n) { $("fnErr").textContent = "اكتب اسمك الكامل."; return; }
-      try { if (presenceId) await api.presenceName(presenceId, n); } catch (err) { $("fnErr").textContent = err.message; return; }
+      try { if (presenceId) await api.presenceName(presenceId, n); } catch (err) { if (!/exist|schema cache|function/i.test(err.message)) { $("fnErr").textContent = err.message; return; } }   // قاعدة بيانات لم تُحدَّث: لا يُمنع الدخول
       fullName = n; try { sessionStorage.setItem(FNKEY, n); localStorage.setItem("exam-fullname-last-" + me.id, n); } catch (err) {}
       $("mName").classList.add("hidden"); showMeName(); res();
     };

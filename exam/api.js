@@ -142,7 +142,8 @@
           const r = ok(await sb.from("lesson_grades").delete().match({ session_id: sessionId, lesson, slot }).select("slot"));
           return r.length ? "cleared" : "none";
         }
-        const r = await sb.from("lesson_grades").upsert(Object.assign({ session_id: sessionId, lesson, slot, score }, byName ? { by_name: byName } : {}), { onConflict: "session_id,lesson,slot" }).select("slot");
+        let r = await sb.from("lesson_grades").upsert(Object.assign({ session_id: sessionId, lesson, slot, score }, byName ? { by_name: byName } : {}), { onConflict: "session_id,lesson,slot" }).select("slot");
+        if (r.error && byName && /by_name/i.test(r.error.message)) r = await sb.from("lesson_grades").upsert({ session_id: sessionId, lesson, slot, score }, { onConflict: "session_id,lesson,slot" }).select("slot");   // قاعدة بيانات لم تُحدَّث بعد
         if (r.error && /row-level security|42501/i.test((r.error.code || "") + " " + r.error.message)) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة، أو حفظ فيها عضو آخر");
         if (r.error && /lesson_grades|PGRST205|schema cache/i.test(r.error.message) && /exist|find/i.test(r.error.message)) throw new Error("قاعدة البيانات لم تُحدَّث بعد: شغّل ملف «تحديث_حسابات_اللجنة.sql» في Supabase ← SQL Editor");
         ok(r); return "saved";
