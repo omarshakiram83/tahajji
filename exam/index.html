@@ -678,7 +678,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 <script src="frame.js?v=5cbed8d9"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
-<script src="../lessons.js?v=9e08f266"></script>
+<script src="../lessons.js?v=6b4b054c"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -1036,7 +1036,7 @@ async function loadPage(file) {
   const f = document.createElement("iframe"); f.title = "الدرس";
   $("stage").appendChild(f);
   const p = ExamFrame.attach(f, { exam: true, onSingle: tapMark, onDouble: showWord });
-  f.src = "../" + file;
+  f.src = "../" + file + (window.LESSON_V && LESSON_V[file] ? "?v=" + LESSON_V[file] : "");
   ctl = await p;
   ctl.setMarks(Array.from(marks[file] || [])); ctl.setPicks(picks);
   topG = -1; if (ctl.onScroll) ctl.onScroll(g => { if (curPage !== file) return; topG = g; pushDisplay(); });   // شاشة الطالب تتبع تمريرك في الدروس الطويلة

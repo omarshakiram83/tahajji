@@ -28,6 +28,7 @@ body{font-family:system-ui,sans-serif}
 <script src="config.js?v=f6dc813a"></script>
 <script src="api.js?v=bf014ab2"></script>
 <script src="frame.js?v=5cbed8d9"></script>
+<script src="../lessons.js?v=6b4b054c"></script>
 <script>
 "use strict";
 /* هذه الشاشة ترى بالرمز ما يُعرض فقط: الدرس ورقم المربع. لا اسم ولا درجات ولا بقية الأسئلة. */
@@ -49,7 +50,7 @@ async function ensurePage(file) {
   if (frame) frame.remove();
   frame = document.createElement("iframe"); frame.id = "frame"; frame.title = "الكلمة"; document.body.appendChild(frame);
   const p = ExamFrame.attach(frame, { exam: false });
-  frame.src = "../" + file;
+  frame.src = "../" + file + (window.LESSON_V && LESSON_V[file] ? "?v=" + LESSON_V[file] : "");
   loading = { file, p };
   ctl = await p; loading = null;
   return ctl;
