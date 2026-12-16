@@ -493,7 +493,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
     <button class="btn red solid" id="bFinish">إنهاء الاختبار وإدخال الدرجات</button>
   </div>
   <div class="lessons" id="lessonBar"></div>
-  <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bPauseZ" type="button">⏸ حفظ واستراحة</button><button class="btn zoom-only" id="bLeaveZ" type="button">🏠 القائمة الرئيسية</button><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span>
+  <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bPauseZ" type="button">⏸ حفظ واستراحة</button><button class="btn zoom-only" id="bLeaveZ" type="button">🏠 القائمة الرئيسية</button><button class="btn zoom-only" id="bStudentScreenZ" type="button">📺 شاشة الطالب</button><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span>
     <span class="slot" id="slot1"><span class="who">المختبِر<b id="sn1">—</b></span><input type="text" id="sv1" inputmode="decimal" autocomplete="off" aria-label="درجة المختبِر"></span>
     <span class="slot" id="slot2"><span class="who">لجنة ١<b id="sn2">—</b></span><input type="text" id="sv2" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ١"></span>
     <span class="slot" id="slot3"><span class="who">لجنة ٢<b id="sn3">—</b></span><input type="text" id="sv3" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ٢"></span>
@@ -961,7 +961,7 @@ async function openSession(id) {
 function applyExamPerms() {
   if (!S) return;
   const run = isRunner(), sl = mySlots();
-  ["bShow", "bMulti", "bClearMulti", "bStudentScreen", "scrPill", "bClearZ"].forEach(id => $(id).classList.toggle("hidden", !run));
+  ["bShow", "bMulti", "bClearMulti", "bStudentScreen", "bStudentScreenZ", "scrPill", "bClearZ"].forEach(id => $(id).classList.toggle("hidden", !run));
   $("bFinish").classList.toggle("hidden", !can("sessions"));
   $("bRoles").classList.toggle("hidden", !me.isAdmin);
   $("roPill").classList.toggle("hidden", run);
@@ -1002,6 +1002,7 @@ async function pauseExam() {
 $("bPause").onclick = pauseExam; $("bPauseZ").onclick = pauseExam;
 $("bClosedOk").onclick = () => $("mClosed").classList.add("hidden");
 $("bLeaveZ") && ($("bLeaveZ").onclick = () => $("bLeave").click());
+$("bStudentScreenZ").onclick = () => $("bStudentScreen").click();
 $("bLeave").onclick = async () => {
   if (failed.length && !confirm("بعض التغييرات لم تُحفظ بعد بسبب الاتصال. الخروج الآن قد يضيّعها. هل تريد الخروج؟")) return;
   if (shown) await closeWord();
