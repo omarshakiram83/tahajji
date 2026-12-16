@@ -532,7 +532,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <p class="muted">يُحفظ اسمك مع كل درجة تكتبها في هذا الدخول، حتى يُعرف من كان في اللجنة عند الرجوع إلى الاختبار لاحقًا.</p>
   <form id="fName" autocomplete="off"><input id="fnInput" placeholder="اسمك الكامل" style="width:100%;font-size:19px;padding:12px" maxlength="80">
   <div class="err-msg" id="fnErr"></div>
-  <div class="row" style="margin-top:10px"><button class="btn solid big" type="submit">متابعة</button></div></form>
+  <div class="row" style="margin-top:10px"><button class="btn solid big" type="submit">متابعة</button><button class="btn big" id="bFnOut" type="button">خروج</button></div></form>
 </div></div>
 
 <div class="modal hidden" id="mJoin"><div class="box" style="text-align:center">
@@ -885,6 +885,7 @@ function askFullName(force) {
     };
   });
 }
+$("bFnOut").onclick = () => { $("mName").classList.add("hidden"); $("bOut").click(); };
 $("meName").title = "اضغط لتغيير اسمك"; $("meName").style.cursor = "pointer";
 $("meName").onclick = () => { if (needsName(me) && !window.__noFullName) askFullName(true); };
 /* جلسة الدخول: تُعلم الحساب الرئيسي أن هذا الحساب داخل الآن، ومنذ متى */
