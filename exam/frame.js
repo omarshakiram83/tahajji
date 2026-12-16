@@ -6,8 +6,7 @@
   html{-webkit-text-size-adjust:100%}
   #ctl, #side, #nav, .nav, #hint{display:none !important}
   .g{touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer}
-  .g.mk{border-color:#000 !important}
-  .g.mk.mk-ink{border-color:#d8232a !important}   /* إذا كان ما في المربع أسود يبقى التحديد أحمر */   /* خط رفيع أسود: لون إطار المربع نفسه فقط، لا يقترب من الحرف ولا الحركات */
+  .g.mk{border-color:#ff6a00 !important}   /* لون واحد بارز (برتقالي) يُرى على كل المربعات؛ إطار المربع نفسه فقط، لا يقترب من الحرف ولا الحركات */
   body.exam-only{background:#fff !important}
   body.exam-only *{visibility:hidden !important}
   body.exam-only .g.only, body.exam-only .g.only *{visibility:visible !important}
@@ -64,7 +63,7 @@
       }
       const r = n > 0 && k / n >= 0.6; c.dataset.ink = r ? '1' : '0'; return r;
     }
-    const markOn = (c, on) => { c.classList.toggle('mk', !!on); c.classList.toggle('mk-ink', !!on && isInk(c)); };
+    const markOn = (c, on) => { c.classList.toggle('mk', !!on); };
     ex.setMarks = arr => { document.querySelectorAll('.g.mk').forEach(c => c.classList.remove('mk', 'mk-ink')); arr.forEach(g => { const c = C()[g]; if (c) markOn(c, true); }); };
     ex.mark = (g, on) => { const c = C()[g]; if (c) markOn(c, on); };
     ex.reveal = g => { const c = C()[g]; if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
