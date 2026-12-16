@@ -6,7 +6,8 @@
   html{-webkit-text-size-adjust:100%}
   #ctl, #side, #nav, .nav, #hint{display:none !important}
   .g{touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer}
-  .g.mk{border-color:#000 !important}   /* خط رفيع أسود: لون إطار المربع نفسه فقط، لا يقترب من الحرف ولا الحركات */
+  .g.mk{border-color:#000 !important}
+  .g.mk.mk-ink{border-color:#d8232a !important}   /* إذا كان ما في المربع أسود يبقى التحديد أحمر */   /* خط رفيع أسود: لون إطار المربع نفسه فقط، لا يقترب من الحرف ولا الحركات */
   body.exam-only{background:#fff !important}
   body.exam-only *{visibility:hidden !important}
   body.exam-only .g.only, body.exam-only .g.only *{visibility:visible !important}
@@ -38,8 +39,34 @@
     const C = () => (typeof cards !== 'undefined' ? cards : []);
     ex.count = () => C().length;
     ex.tag = () => C().forEach((c, g) => { if (c) c.dataset.g = g; });
-    ex.setMarks = arr => { document.querySelectorAll('.g.mk').forEach(c => c.classList.remove('mk')); arr.forEach(g => { const c = C()[g]; if (c) c.classList.add('mk'); }); };
-    ex.mark = (g, on) => { const c = C()[g]; if (c) c.classList.toggle('mk', !!on); };
+    /* هل ما في المربع أسود في الغالب؟ (نص: لون كل حرف؛ صورة مخبوزة: ألوان نقاطها) */
+    const dark = (r, g, b) => Math.max(r, g, b) < 90;
+    function isInk(c) {
+      if (c.dataset.ink !== undefined) return c.dataset.ink === '1';
+      let k = 0, n = 0;
+      const ims = c.querySelectorAll('img.bk.n');
+      if (ims.length) {
+        let ready = true;
+        ims.forEach(im => { if (!im.complete || !im.naturalWidth) { ready = false; return; }
+          const w = 80, h = Math.max(1, Math.round(80 * im.naturalHeight / im.naturalWidth)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          const x = cv.getContext('2d'); x.drawImage(im, 0, 0, w, h); let d; try { d = x.getImageData(0, 0, w, h).data; } catch (e) { return; }
+          for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 120) { n++; if (dark(d[i], d[i + 1], d[i + 2])) k++; } });
+        if (!ready) { ims.forEach(im => im.addEventListener('load', () => { delete c.dataset.ink; if (c.classList.contains('mk')) c.classList.toggle('mk-ink', isInk(c)); }, { once: true })); return false; }
+      } else {
+        /* إن كانت للحروف طبقة ملوّنة فوق طبقة الحركات (L1)، فلون الحروف منها */
+        /* طبقات الكلمة: طبقة fM للحركات فقط فلا تُحسب؛ وإن بقيت طبقتان فالعليا (L1) هي التي تُرى حروفها */
+        const Ls = [...c.querySelectorAll('.L0, .L1')].filter(e => !e.classList.contains('fM'));
+        const roots = !Ls.length ? [c] : Ls.some(e => e.classList.contains('L1')) ? Ls.filter(e => e.classList.contains('L1')) : Ls;
+        for (const R of roots) { const w = document.createTreeWalker(R, NodeFilter.SHOW_TEXT); let t;
+        while ((t = w.nextNode())) { const s = t.nodeValue.replace(/[\\s\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g, ''); if (!s) continue; const el = t.parentElement; if (!el || el.closest('.nm,.tag')) continue;
+          const m = (getComputedStyle(el).color.match(/[\\d.]+/g) || []).map(Number); if (m.length >= 4 && m[3] === 0) continue;
+          n += s.length; if (m.length >= 3 && dark(m[0], m[1], m[2])) k += s.length; } }
+      }
+      const r = n > 0 && k / n >= 0.6; c.dataset.ink = r ? '1' : '0'; return r;
+    }
+    const markOn = (c, on) => { c.classList.toggle('mk', !!on); c.classList.toggle('mk-ink', !!on && isInk(c)); };
+    ex.setMarks = arr => { document.querySelectorAll('.g.mk').forEach(c => c.classList.remove('mk', 'mk-ink')); arr.forEach(g => { const c = C()[g]; if (c) markOn(c, true); }); };
+    ex.mark = (g, on) => { const c = C()[g]; if (c) markOn(c, on); };
     ex.reveal = g => { const c = C()[g]; if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     ex.clearSel = () => document.querySelectorAll('.g.sel').forEach(c => c.classList.remove('sel'));
     ex.scrollTo = y => { const i = document.getElementById('index'); if (i) i.scrollTop = y || 0; };
