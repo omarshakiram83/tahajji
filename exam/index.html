@@ -533,6 +533,12 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <div class="row" style="justify-content:center;margin-top:10px"><button class="btn solid big" id="bJoinGo" type="button">دخول الاختبار الآن</button><button class="btn big" id="bJoinLater" type="button">لاحقًا</button></div>
 </div></div>
 
+<div class="modal hidden" id="mClosed"><div class="box" style="text-align:center">
+  <h2>انتهى الاختبار</h2>
+  <p id="closedNote" style="font-size:18px;line-height:1.8"></p>
+  <div class="row" style="justify-content:center"><button class="btn solid big" id="bClosedOk" type="button">حسنًا</button></div>
+</div></div>
+
 <div class="modal hidden" id="mRoles"><div class="box">
   <h2>تعيين المختبِر واللجنة</h2>
   <div class="muted" id="rlWho"></div>
@@ -667,7 +673,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=0f62fad4"></script>
+<script src="api.js?v=72c31c1f"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -782,10 +788,12 @@ async function joinPoll() {
   if (!mySlots().length && !me.isAdmin) return;
   joinBusy = true;
   try {
-    const since = new Date(Date.now() - 4 * 3600e3).toISOString();
-    const L = (await api.listSessions({ status: "open", since })).filter(x => joinMine(x) && !joinSeen().includes(x.id) && !(S && S.id === x.id));
+    const old = Date.now() - 8 * 3600e3, key = x => x.id + ":" + x.display.live_at;
+    const L = (await api.listLiveSessions()).filter(x => x.display && +x.display.live_at > old && joinMine(x) && !joinSeen().includes(key(x)) && !(S && S.id === x.id));
     if (!L.length) return;
-    const x = L[0]; joinFor = x.id; joinMark(x.id);
+    const x = L[0]; joinFor = x.id; joinMark(key(x));
+    const resumed = Date.now() - new Date(x.started_at).getTime() > 10 * 60e3;
+    $("mJoin").querySelector("h2").textContent = resumed ? "🔔 استُؤنف اختبار الآن" : "🔔 بدأ اختبار الآن";
     const who = accName(testerOf(x)) || "المختبِر", sl = [1, 2, 3].filter(k => mySlots().includes(k) && (slotOwner(x, k) == null || slotOwner(x, k) === me.id));
     $("joinText").innerHTML = "الطالب: <b>" + esc(stName(x.student_id)) + "</b><br>المختبِر: <b>" + esc(who) + "</b>" + (sl.length ? "<br>خانتك: <b>" + esc(sl.map(k => SLOT_NAMES[k]).join("، ")) + "</b>" : "");
     $("mJoin").classList.remove("hidden");
@@ -930,7 +938,9 @@ function addDelete(row, x, after) {
   row.appendChild(b);
 }
 async function openSession(id) {
-  S = await api.getSession(id); joinMark(id);
+  S = await api.getSession(id);
+  if (S && testerOf(S) === me.id && can("sessions")) S.liveAt = Date.now();
+  else if (S) { S.wasLive = !!(S.display && S.display.live); if (S.wasLive) joinMark(id + ":" + S.display.live_at); }
   const [ms, gr] = await Promise.all([api.listMarks(id), api.listLessonGrades(id).catch(() => [])]);
   gradesNow = gr; dirty = {}; followOn = !isRunner(); $("followCb").checked = followOn;
   api.logEvent("open_exam", id);
@@ -957,6 +967,17 @@ function applyExamPerms() {
   renderLessonGrade(); renderLessonBar();
 }
 $("followCb").onchange = () => { followOn = $("followCb").checked; if (followOn) pollExam(); };
+/* أغلق المختبِر الاختبار: تُحفظ درجاتك المكتوبة ثم ترجع إلى القائمة */
+async function closedByTester() {
+  if (!S) return; const nm = stName(S.student_id);
+  try { if (Object.keys(dirty).length) await saveMyGrade(); } catch (e) {}
+  if (failed.length) { $("closedNote").textContent = "أغلق المختبِر الاختبار، لكن بعض درجاتك لم تُحفظ بعد بسبب الاتصال. ابقَ في الاختبار حتى تُحفظ ثم اضغط «القائمة الرئيسية»."; $("mClosed").classList.remove("hidden"); S.wasLive = false; return; }
+  if (shown) await closeWord();
+  api.logEvent("leave_exam", S.id);
+  setZoom(false); S = null; gradesNow = []; $("hdr").classList.remove("hidden"); show("vStart"); onPick(); refreshSave();
+  $("closedNote").textContent = "أغلق المختبِر اختبار الطالب «" + nm + "». حُفظت درجاتك."; $("mClosed").classList.remove("hidden");
+}
+$("bClosedOk").onclick = () => $("mClosed").classList.add("hidden");
 $("bLeaveZ") && ($("bLeaveZ").onclick = () => $("bLeave").click());
 $("bLeave").onclick = async () => {
   if (failed.length && !confirm("بعض التغييرات لم تُحفظ بعد بسبب الاتصال. الخروج الآن قد يضيّعها. هل تريد الخروج؟")) return;
@@ -1075,6 +1096,9 @@ async function pollExam() {
     gradesNow = gr;
     if ([testerOf(S), S.c1_id, S.c2_id, JSON.stringify(S.lessons || null)].join() !== before) applyExamPerms();
     if (!isRunner()) {
+      const dl = s2.display || {};
+      if (dl.live) S.wasLive = true;
+      else if (S.wasLive && dl.live === false) { polling = false; await closedByTester(); return; }
       const ms = await api.listMarks(sid), nm = {}; ms.forEach(m => (nm[m.lesson] = nm[m.lesson] || new Set()).add(m.g)); marks = nm;
       const L = s2.display && s2.display.lesson;
       if (followOn && L && L !== curPage && PAGES.some(p => p.file === L)) { polling = false; await loadPage(L); return; }
@@ -1139,8 +1163,8 @@ const APP_VER = ((document.querySelector('script[src*="frame.js"]') || {}).src |
 let topG = -1, focusG = -1, wordG = -1, dispTimer = null, multiOn = false, picks = [], picksBy = {};   // الكلمات المختارة للعرض، لكل درس على حدة
 function pushDisplay(off) {
   if (!S || !isRunner()) return;
-  const d = off ? { lesson: null, shown: false, at: Date.now() }
-              : { lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, top: topG, v: APP_VER, at: Date.now() };
+  const d = off ? { lesson: null, shown: false, live: false, live_at: S.liveAt || null, at: Date.now() }
+              : { live: true, live_at: S.liveAt || (S.liveAt = Date.now()), lesson: curPage, marks: Array.from(marks[curPage] || []), focus: focusG, shown: !!shown, g: shown ? wordG : -1, many: multiOn ? picks.slice() : [], fit: true, top: topG, v: APP_VER, at: Date.now() };
   const tk = S.display_token, sid = S.id;
   clearTimeout(dispTimer);
   dispTimer = setTimeout(() => persist("display", () => api.setDisplay(tk, sid, d)), off ? 0 : 120);
