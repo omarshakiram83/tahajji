@@ -528,9 +528,9 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <!-- تعيين المختبِر واللجنة (للحساب الرئيسي) -->
 <div class="modal hidden" id="mName"><div class="box" style="max-width:520px">
-  <h2>اكتب اسمك الثلاثي</h2>
+  <h2>اكتب اسمك الكامل</h2>
   <p class="muted">يُحفظ اسمك مع كل درجة تكتبها في هذا الدخول، حتى يُعرف من كان في اللجنة عند الرجوع إلى الاختبار لاحقًا.</p>
-  <form id="fName" autocomplete="off"><input id="fnInput" placeholder="مثال: فاطمة علي حسن" style="width:100%;font-size:19px;padding:12px" maxlength="80">
+  <form id="fName" autocomplete="off"><input id="fnInput" placeholder="اسمك الكامل" style="width:100%;font-size:19px;padding:12px" maxlength="80">
   <div class="err-msg" id="fnErr"></div>
   <div class="row" style="margin-top:10px"><button class="btn solid big" type="submit">متابعة</button></div></form>
 </div></div>
@@ -682,7 +682,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=4612b430"></script>
+<script src="api.js?v=9639bde1"></script>
 <script src="frame.js?v=5cbed8d9"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -862,7 +862,7 @@ $("fLogin").addEventListener("submit", async e => {
   catch (err) { $("lErr").textContent = /invalid/i.test(err.message) ? "اسم الدخول أو كلمة المرور غير صحيحة" : err.message; }
 });
 $("bDemo").onclick = async () => { try { me = await api.signIn("admin@test", "test"); await afterLogin(); } catch (e) { $("lErr").textContent = e.message; } };
-/* الاسم الثلاثي لمن دخل: يُطلب بعد اسم الدخول وكلمة المرور، ويُحفظ مع كل درجة يكتبها */
+/* الاسم الكامل لمن دخل: يُطلب بعد اسم الدخول وكلمة المرور، ويُحفظ مع كل درجة يكتبها */
 const FNKEY = "exam-fullname";
 let fullName = ""; try { fullName = sessionStorage.getItem(FNKEY) || ""; } catch (e) {}
 const cleanName = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -875,14 +875,14 @@ function askFullName(force) {
   return new Promise(res => {
     $("fName").onsubmit = async e => {
       e.preventDefault(); const n = cleanName($("fnInput").value);
-      if (n.split(" ").length < 3) { $("fnErr").textContent = "اكتب الاسم الثلاثي: الاسم واسم الأب واسم الجد."; return; }
+      if (!n) { $("fnErr").textContent = "اكتب اسمك الكامل."; return; }
       try { if (presenceId) await api.presenceName(presenceId, n); } catch (err) { $("fnErr").textContent = err.message; return; }
       fullName = n; try { sessionStorage.setItem(FNKEY, n); localStorage.setItem("exam-fullname-last-" + me.id, n); } catch (err) {}
       $("mName").classList.add("hidden"); showMeName(); res();
     };
   });
 }
-$("meName").title = "اضغط لتغيير اسمك الثلاثي"; $("meName").style.cursor = "pointer";
+$("meName").title = "اضغط لتغيير اسمك"; $("meName").style.cursor = "pointer";
 $("meName").onclick = () => { if (me && me.isExaminer && !window.__noFullName) askFullName(true); };
 /* جلسة الدخول: تُعلم الحساب الرئيسي أن هذا الحساب داخل الآن، ومنذ متى */
 const PKEY = "exam-presence";
@@ -1646,8 +1646,8 @@ $("bRpCsv").onclick = async () => {
     });
     const w1 = [5, 26, 14, 16, 10].concat(Ls.map(() => 11), [9, 6, 9, 6, 10, 6, 12, 11, 10, 18, 16, 16, 16]);
     const w2 = [5, 26, 16].concat(...Ls.map(() => [10, 10, 10, 11]));
-    // ورقة ثالثة: كل درجة ومن كتبها (الاسم الثلاثي والحساب) ومتى
-    const sheet3 = [["#", "الطالب", "الرواية", "الدرس", "الخانة", "الدرجة", "الاسم الثلاثي لمن كتبها", "الحساب", "الوقت"]];
+    // ورقة ثالثة: كل درجة ومن كتبها (اسم من كتبها والحساب) ومتى
+    const sheet3 = [["#", "الطالب", "الرواية", "الدرس", "الخانة", "الدرجة", "اسم من كتبها", "الحساب", "الوقت"]];
     rows.filter(r => r.x).forEach(r => grades.filter(g => g.session_id === r.x.id).sort((a, b) => a.lesson - b.lesson || a.slot - b.slot)
       .forEach(g => sheet3.push([sheet3.length, r.st.name, rwName(r.x.riwaya_id), lessonName(g.lesson), SLOT_NAMES[g.slot], r2(+g.score), g.by_name || "", accName(g.by_user) || "", g.updated_at ? dayClock(g.updated_at) : ""])));
     const blob = ExamXlsx.build([{ name: "النتائج", rows: sheet1, widths: w1 }, { name: "درجات الخانات", rows: sheet2, widths: w2 }, { name: "من كتب الدرجات", rows: sheet3, widths: [5, 26, 16, 22, 10, 8, 26, 18, 20] }]);
@@ -2209,7 +2209,7 @@ function actText(a) {
     case "password_reset": return "غيّر كلمة مرور " + (x.name || accName(x.target));
     case "admin_grant": return "جعل حساب " + (x.name || accName(x.target)) + " حسابًا رئيسيًا";
     case "admin_revoke": return "ألغى الحساب الرئيسي عن " + (x.name || accName(x.target));
-    case "full_name": return "كتب اسمه الثلاثي: " + (x.name || "");
+    case "full_name": return "كتب اسمه: " + (x.name || "");
     default: return a.action;
   }
 }

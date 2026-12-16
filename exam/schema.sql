@@ -946,13 +946,13 @@ begin
   values (auth.uid(), 'password_reset', jsonb_build_object('target', p_user, 'name', (select display_name from public.examiners where user_id = p_user)));
 end $$;
 
--- الاسم الثلاثي لهذه المرة من الدخول
+-- الاسم الكامل لهذه المرة من الدخول (يُقبل أي اسم)
 create or replace function public.presence_name(p_id uuid, p_name text) returns void
 language plpgsql volatile security definer set search_path = public as $$
 declare n text := left(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 80);
 begin
   if not public.is_examiner() then return; end if;
-  if array_length(regexp_split_to_array(n, ' '), 1) < 3 then raise exception 'اكتب الاسم الثلاثي'; end if;
+  if n = '' then raise exception 'اكتب اسمك الكامل'; end if;
   update public.account_sessions set full_name = n where id = p_id and user_id = auth.uid();
   perform public.log_act('full_name', null, jsonb_build_object('name', n));
 end $$;
