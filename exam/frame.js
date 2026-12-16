@@ -6,7 +6,7 @@
   html{-webkit-text-size-adjust:100%}
   #ctl, #side, #nav, .nav, #hint{display:none !important}
   .g{touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer}
-  .g.mk{border-color:#ff6a00 !important}   /* لون واحد بارز (برتقالي) يُرى على كل المربعات؛ إطار المربع نفسه فقط، لا يقترب من الحرف ولا الحركات */
+  .g.mk{border-color:#8b4513 !important}   /* لون واحد (بني) يُرى على كل المربعات؛ إطار المربع نفسه فقط، لا يقترب من الحرف ولا الحركات */
   body.exam-only{background:#fff !important}
   body.exam-only *{visibility:hidden !important}
   body.exam-only .g.only, body.exam-only .g.only *{visibility:visible !important}
