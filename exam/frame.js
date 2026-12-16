@@ -175,6 +175,8 @@
         if (!d || !d.body) return reject(new Error("تعذّر فتح الدرس"));
         const st = d.createElement("style"); st.textContent = CSS; d.head.appendChild(st);
         const sc = d.createElement("script"); sc.textContent = INJECT; d.body.appendChild(sc);
+        // أزرار الصفحة تختفي في الاختبار: يُعاد حساب حجم العنوان بعد إخفائها حتى يأخذ مكانها
+        [0, 200, 800].forEach(ms => setTimeout(() => { try { w.dispatchEvent(new w.Event("resize")); } catch (e) {} }, ms));
         try { w.sessionStorage.setItem("tahajji-sound", "off"); } catch (e) {}
         const ex = w.__exam;
         if (!ex) return reject(new Error("تعذّر تجهيز الدرس"));

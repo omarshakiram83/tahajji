@@ -129,6 +129,7 @@ body.inplace #side{position:absolute; left:2.2vw; top:50%; transform:translateY(
 /* العنوان كاملًا لا يختفي تحت أزرار الصوت والفيديو: يُترك مكانها، والسطر الثاني أصغر قليلًا */
 /* العنوان أكبر؛ وقياس السطر الثاني بعرض كلماته (لا بعرض السطر كله) حتى يصغر وحده إن لم يتسع بين اسم الدرس والأزرار */
 body.inplace #ttl{font-size:clamp(18px, min(7.4vh, 6.2vw), 88px)}
+@media (min-aspect-ratio:1/1){ body.inplace #lesson{font-size:clamp(16px, min(4.4vh, 3.4vw), 56px)} }   /* اسم الدرس أصغر قليلًا ليتسع العنوان الطويل ويبقى متناسبًا */
 body.inplace #ttl .sub{font-size:.8em; display:table; margin-inline:auto}
 @media (max-aspect-ratio:1/1){ body.inplace #ttl{min-width:0; max-width:100%} body.inplace #ttl .main, body.inplace #ttl .sub{white-space:normal} }
 @media (max-aspect-ratio:1/1){ body.inplace #side{top:.6vh; transform:none}
