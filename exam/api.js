@@ -127,6 +127,9 @@
       },
       /* درجات الدروس: صف لكل خانة؛ كلٌّ يحفظ صفّه فلا يمحو حفظُ أحدٍ حفظَ غيره */
       async listLessonGrades(sessionId) { return ok(await sb.from("lesson_grades").select("lesson,slot,score,by_user,updated_at").eq("session_id", sessionId)); },
+      async listAllLessonGrades() {   // كل درجات الخانات (صفحات من 1000 صف)
+        const out = []; for (let i = 0; ; i += 1000) { const r = ok(await sb.from("lesson_grades").select("session_id,lesson,slot,score,by_user").range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
+      },
       async saveLessonGrade(sessionId, lesson, slot, score) {
         if (score == null) {
           const r = ok(await sb.from("lesson_grades").delete().match({ session_id: sessionId, lesson, slot }).select("slot"));
@@ -277,6 +280,7 @@
         Object.assign(s, { written: w, oral: o, written_max: wm, oral_max: om, status: "graded", graded_at: new Date().toISOString(), graded_by: by }); d.log.push({ session_id: id, w, o }); save(d);
       },
       async listLessonGrades(sid) { await wait(); return need().d.grades.filter(g => g.session_id === sid).map(g => Object.assign({}, g)); },
+      async listAllLessonGrades() { await wait(); return need().d.grades.map(g => Object.assign({}, g)); },
       async saveLessonGrade(sid, lesson, slot, score) { await wait(); if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); const s = d.sessions.find(x => x.id === sid);
         const owner = s ? slotUser(s, slot) : null;
         if (!(u.active !== false && s && slotsOf(u).includes(slot) && (!owner || owner === u.id))) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة");

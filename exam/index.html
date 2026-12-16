@@ -104,6 +104,8 @@ input:focus,select:focus{outline:3px solid #bfe3c9;border-color:var(--green)}
 .miss{color:var(--red);font-weight:700;margin-top:10px;line-height:1.9}
 .tag.off{background:#fde8e8;color:var(--red)} .tag.main{background:#eef0f8;color:var(--blue)}
 .tag.on{background:#e6f4ea;color:var(--green-d)}
+.pick-cb{width:24px;height:24px;min-height:0;flex:0 0 auto;accent-color:var(--green)}
+.item.picked{border-color:var(--green);background:#f1f9f3}
 .live{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--green);margin-inline-end:6px;box-shadow:0 0 0 3px #d9efdf}
 .sess{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
 .sess .acts{margin:8px 0 2px;padding:0;list-style:none;font-size:14px;line-height:1.9}
@@ -264,9 +266,10 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
         <div><label class="f" for="rpCohort">الدفعة</label><select id="rpCohort"></select></div>
         <div><label class="f" for="rpRiwaya">الرواية</label><select id="rpRiwaya"></select></div>
         <button class="btn solid" id="bRpPrint">طباعة التقرير أو حفظه PDF</button>
-        <button class="btn" id="bRpCsv">تنزيل الجدول (Excel)</button>
+        <button class="btn" id="bRpCsv">تنزيل تقرير الدفعة (Excel)</button>
       </div>
-      <p class="muted">تُحسب لكل طالب آخر نتيجة مكتملة له في كل رواية. النتيجة من 100 = (الكتابي + الشفاهي) ÷ الدرجة الكاملة × 100.</p>
+      <p class="muted">تُحسب لكل طالب آخر نتيجة مكتملة له في كل رواية. النتيجة من 100 = (الكتابي + الشفاهي) ÷ الدرجة الكاملة × 100.<br>
+        تقرير Excel للدفعة المختارة يُبنى في كل مرة من آخر الدرجات المحفوظة: فيه كل الأسماء، ومعدّل كل درس، والكتابي والشفاهي والمجموع والتقدير، وورقة ثانية بدرجات الخانات الثلاث لكل درس.</p>
     </div>
     <div id="rpBody"></div>
   </section>
@@ -275,9 +278,10 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <section id="vCerts" class="hidden">
     <div class="panel">
       <h2>إصدار شهادات</h2>
-      <p class="muted">تُملأ الشهادة تلقائيًا من سجل الطلاب ونتيجة الاختبار، وتاريخها تاريخ اليوم. اضغط «معاينة وإصدار» لترى تصميم الشهادة كما ستُطبع قبل إصدارها.</p>
+      <p class="muted">تُملأ الشهادة تلقائيًا من سجل الطلاب ونتيجة الاختبار، وتاريخها تاريخ اليوم. اضغط «معاينة» لترى تصميم الشهادة كما ستُطبع، أو حدّد اسمًا أو عدة أسماء ثم «إصدار المحدد» فتصدر لكل طالب شهادته في ملف PDF (وعند أكثر من شهادة تُحمَّل كلها في ملف ZIP واحد).</p>
       <div class="row">
-        <button class="btn solid" id="bIssueAll">إصدار كل الجاهزة</button>
+        <button class="btn" id="bSelAll" type="button">تحديد كل الجاهزة</button>
+        <button class="btn solid" id="bIssueAll">إصدار المحدد</button>
         <button class="btn" id="bManual">شهادة يدوية بمعلومات أكتبها</button>
       </div>
       <details class="titles" id="ctSetupBox">
@@ -297,7 +301,10 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
       <h2>الشهادات الصادرة</h2>
       <div class="row"><div><label class="f" for="ctSearch">بحث باسم الطالب أو رقم الشهادة</label><input type="text" id="ctSearch" autocomplete="off"></div></div>
       <p class="muted">تصدر الشهادة من «سجلّ الطلاب» بعد اكتمال الاختبار، ثم تظهر هنا. كل شهادة تُفتح بالبيانات التي صدرت بها.</p>
-      <div class="row" style="margin-top:8px"><button class="btn" id="bCtPdfAll">تحميل الشهادات المعروضة في ملف PDF واحد للطباعة</button><span class="muted" id="ctAllMsg"></span></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="bCtSelAll" type="button">تحديد الكل</button>
+        <button class="btn solid" id="bCtZip" type="button">تحميل المحدد (ملف PDF لكل طالب)</button>
+        <button class="btn" id="bCtPdfAll">ملف PDF واحد للطباعة</button><span class="muted" id="ctAllMsg"></span></div>
       <div class="list" id="ctList" style="margin-top:12px"></div>
     </div>
   </section>
@@ -565,9 +572,10 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=25b30bc9"></script>
+<script src="api.js?v=6292677d"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=6bff0244"></script>
+<script src="xlsx.js?v=62244ed3"></script>
 <script src="../lessons.js?v=9e08f266"></script>
 <script>
 "use strict";
@@ -1169,8 +1177,9 @@ $("gSave").onclick = async () => {
     $("mGrades").classList.add("hidden");
     if (S && S.id === sid) { Object.assign(S, { written: w, oral: o, written_max: wm, oral_max: om, status: "graded" }); $("xMeta").textContent = "رواية " + rwName(S.riwaya_id) + " • " + fmtDate(S.started_at) + " • مكتمل"; }
     if (!$("vRecords").classList.contains("hidden")) renderRecords();
-    if (confirm("اعتُمدت النتيجة: المجموع " + fmtN(w + o) + " من " + fmtN(wm + om) + " • من 100: " + Math.round((w + o) / (wm + om) * 1000) / 10 + "\n\nالشهادة جاهزة بمعلوماتها وتاريخ اليوم. هل تريد معاينتها الآن؟")) {
-      try { openCert(await api.getSession(sid)); } catch (e) {} }
+    const res = "اعتُمدت النتيجة: المجموع " + fmtN(w + o) + " من " + fmtN(wm + om) + " • من 100: " + Math.round((w + o) / (wm + om) * 1000) / 10;
+    if (!can("certs")) alert(res + "\n\nالشهادة جاهزة في تبويب «الشهادات» لمن له صلاحية الإصدار.");
+    else if (confirm(res + "\n\nهل تريد إصدار الشهادة الآن (PDF)؟\n(إن اخترت «إلغاء» تبقى جاهزة في تبويب «الشهادات»)")) issueNow(sid);
   } catch (e) { $("gErr").textContent = /صلاحية/.test(e.message) ? e.message : "لم تُحفظ النتيجة: " + e.message; }
   finally { $("gSave").disabled = false; }
 };
@@ -1389,13 +1398,62 @@ async function renderReports() {
 }
 $("rpCohort").onchange = renderReports; $("rpRiwaya").onchange = renderReports;
 $("bRpPrint").onclick = () => print();
-$("bRpCsv").onclick = () => {
-  const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-  const rows = [["#", "الطالب", "الدفعة", "الرواية", "الكتابي", "من", "الشفاهي", "من", "المجموع", "من", "النتيجة من 100", "التقدير", "رقم الشهادة", "التاريخ"]]
-    .concat(repRows.map((r, i) => [i + 1, r.name, r.cohort, r.riwaya, r.w, r.wm, r.o, r.om, r.tot, r.mx, r.pct, r.grade, r.cert, fmtDate(r.date)]));
-  const blob = new Blob(["﻿" + rows.map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "تقرير نتائج التهجي.csv"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+/* تقرير Excel للدفعة: كل الأسماء، ومعدّل كل درس، والنتيجة؛ وورقة بدرجات الخانات الثلاث */
+$("bRpCsv").onclick = async () => {
+  const btn = $("bRpCsv"); btn.disabled = true; const old = btn.textContent; btn.textContent = "جارٍ تجهيز الملف…";
+  try {
+    await loadBasics();
+    const [sess, certs, grades] = await Promise.all([api.listSessions({}), api.listAllCertificates().catch(() => []), api.listAllLessonGrades().catch(() => [])]);
+    const co = $("rpCohort").value || "*", rw = $("rpRiwaya").value;
+    const studs = allStudents.filter(s => co === "*" || (s.cohort || "") === co);
+    const Ls = (window.TAHAJJI_LESSONS || []).filter(L => lessonMax(L.n) != null);
+    const gBy = {}; grades.forEach(g => { ((gBy[g.session_id] = gBy[g.session_id] || {})[g.lesson] = gBy[g.session_id][g.lesson] || {})[g.slot] = +g.score; });
+    const cBy = {}; certs.forEach(c => { if (c.session_id && (!cBy[c.session_id] || c.number > cBy[c.session_id].number)) cBy[c.session_id] = c; });
+    const tm = x => x.graded_at || x.updated_at || x.started_at || "";
+    // لكل طالب وكل رواية: آخر اختبار معتمد، وإلا آخر اختبار مفتوح
+    const pick = {};
+    sess.filter(x => (!rw || x.riwaya_id === rw) && studs.some(s => s.id === x.student_id)).forEach(x => {
+      const k = x.student_id + "|" + x.riwaya_id, p = pick[k], better = !p || (x.status === "graded") > (p.status === "graded") || ((x.status === "graded") === (p.status === "graded") && tm(x) > tm(p));
+      if (better) pick[k] = x; });
+    const rows = [];
+    studs.forEach(st => { const mine = Object.values(pick).filter(x => x.student_id === st.id);
+      if (mine.length) mine.sort((a, b) => rwName(a.riwaya_id).localeCompare(rwName(b.riwaya_id), "ar")).forEach(x => rows.push({ st, x })); else if (st.active !== false) rows.push({ st, x: null }); });
+    const avgOf = (x, n) => { const h = (gBy[x.id] || {})[n] || {}; if ([1, 2, 3].every(k => h[k] != null)) return (h[1] + h[2] + h[3]) / 3;
+      const old = !gBy[x.id] && x.lesson_scores ? x.lesson_scores[n] : null; return old != null ? +old : null; };
+    const r2 = v => v == null || isNaN(v) ? null : Math.round(v * 100) / 100;
+    const head1 = ["#", "الطالب", "الدفعة", "الرواية", "الحالة"].concat(Ls.map(L => L.name + " (من " + fmtN(lessonMax(L.n)) + ")"),
+      ["الشفاهي", "من", "الكتابي", "من", "المجموع", "من", "النتيجة من 100", "التقدير", "رقم الشهادة", "تاريخ الاعتماد", "المختبِر", "لجنة ١", "لجنة ٢"]);
+    const sheet1 = [head1], sheet2 = [["#", "الطالب", "الرواية"].concat(...Ls.map(L => [1, 2, 3].map(k => L.name + ": " + SLOT_NAMES[k]).concat([L.name + ": المعدّل"])))];
+    rows.forEach((r, i) => {
+      const x = r.x, done = x && x.status === "graded", c = x ? cBy[x.id] : null;
+      const tot = done ? (+x.written) + (+x.oral) : null, mx = done ? (+x.written_max) + (+x.oral_max) : null;
+      sheet1.push([i + 1, r.st.name, r.st.cohort || "", x ? rwName(x.riwaya_id) : "", !x ? "لم يُختبر" : done ? "معتمدة" : "مفتوح"]
+        .concat(Ls.map(L => x ? r2(avgOf(x, L.n)) : null),
+          [done ? r2(+x.oral) : null, done ? r2(+x.oral_max) : null, done ? r2(+x.written) : null, done ? r2(+x.written_max) : null, r2(tot), r2(mx),
+           done && mx ? Math.round(tot / mx * 1000) / 10 : null, c && c.data ? c.data.grade || "" : "", c ? c.number : null, done ? fmtDate(x.graded_at) : "",
+           x ? accName(x.tester_id || x.examiner_id) : "", x ? accName(x.c1_id) : "", x ? accName(x.c2_id) : ""]));
+      sheet2.push([i + 1, r.st.name, x ? rwName(x.riwaya_id) : ""].concat(...Ls.map(L => { const h = x ? (gBy[x.id] || {})[L.n] || {} : {}; return [h[1], h[2], h[3]].map(v => v == null ? null : r2(v)).concat([x ? r2(avgOf(x, L.n)) : null]); })));
+    });
+    const w1 = [5, 26, 14, 16, 10].concat(Ls.map(() => 11), [9, 6, 9, 6, 10, 6, 12, 11, 10, 18, 16, 16, 16]);
+    const w2 = [5, 26, 16].concat(...Ls.map(() => [10, 10, 10, 11]));
+    const blob = ExamXlsx.build([{ name: "النتائج", rows: sheet1, widths: w1 }, { name: "درجات الخانات", rows: sheet2, widths: w2 }]);
+    downloadBlob(blob, "نتائج " + (co === "*" ? "كل الدفعات" : (co || "بلا دفعة")) + (rw ? " - " + rwName(rw) : "") + ".xlsx");
+  } catch (e) { alert("تعذّر تجهيز الملف: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = old; }
 };
+
+/* إصدار شهادة اختبار مباشرة بمعلوماتها التلقائية وتاريخ اليوم؛ وإن نقصت معلومة تُفتح المعاينة لإكمالها */
+async function issueNow(sid) {
+  try {
+    const x = await api.getSession(sid); sessStudent[x.id] = x.student_id;
+    try { certAll = await api.listAllCertificates(); } catch (e) {}
+    const d = autoCertData(x), miss = certMissing(d);
+    if (miss.length) { alert("ينقص الشهادة: " + miss.join("، ") + ". أكملها في المعاينة ثم أصدرها."); openCert(x); return; }
+    const c = await api.issueCertificate(x.id, Object.assign({}, d, { date: todayStr() }));
+    const f = await certFile(c); downloadBlob(f.blob, f.fname);
+    if (!$("vCerts").classList.contains("hidden")) renderCerts();
+  } catch (e) { alert("لم تصدر الشهادة: " + e.message); }
+}
 
 /* ───── الشهادات الصادرة ───── */
 let certCache = [], pdfNow = null;
@@ -1412,23 +1470,41 @@ async function renderCerts() {
   const has = new Set(certCache.map(c => c.session_id));
   readyNow = Object.values(latest).filter(x => !has.has(x.id)).map(x => ({ x, d: autoCertData(x) })).sort((a, b) => a.d.name.localeCompare(b.d.name, "ar"));
   drawReady(); drawCertList(); drawSetup();
-  ["bIssueAll", "bManual"].forEach(id => $(id).classList.toggle("hidden", !can("certs")));
+  ["bIssueAll", "bManual", "bSelAll"].forEach(id => $(id).classList.toggle("hidden", !can("certs")));
+}
+const readyPick = new Set(), certPick = new Set();
+function updPickUi() {
+  const n = readyNow.filter(r => readyPick.has(r.x.id)).length;
+  $("bIssueAll").disabled = !n; $("bIssueAll").textContent = "إصدار المحدد" + (n ? " (" + n + ")" : "");
+  const okAll = readyNow.filter(r => !certMissing(r.d).length);
+  $("bSelAll").textContent = okAll.length && okAll.every(r => readyPick.has(r.x.id)) ? "إلغاء التحديد" : "تحديد كل الجاهزة";
+  const m = shownCerts().filter(c => certPick.has(c.id)).length;
+  $("bCtZip").disabled = !m; $("bCtZip").textContent = "تحميل المحدد (ملف PDF لكل طالب)" + (m ? " (" + m + ")" : "");
+  $("bCtPdfAll").textContent = m ? "المحدد في ملف PDF واحد للطباعة" : "المعروض في ملف PDF واحد للطباعة";
+  const shown = shownCerts(); $("bCtSelAll").textContent = shown.length && shown.every(c => certPick.has(c.id)) ? "إلغاء التحديد" : "تحديد الكل";
 }
 function drawReady() {
   const box = $("ctReady"); box.innerHTML = "";
   const ok = readyNow.filter(r => !certMissing(r.d).length).length;
-  $("ctReadyMsg").textContent = readyNow.length ? "طلاب أكملوا الاختبار ولم تصدر لهم شهادة: " + readyNow.length + " (جاهزة بكل معلوماتها: " + ok + ")." : "لا يوجد طالب أكمل اختباره بلا شهادة.";
-  $("bIssueAll").disabled = !ok; $("bIssueAll").textContent = "إصدار كل الجاهزة" + (ok ? " (" + ok + ")" : "");
+  $("ctReadyMsg").textContent = readyNow.length ? "طلاب أكملوا الاختبار ولم تصدر لهم شهادة: " + readyNow.length + " (جاهزة بكل معلوماتها: " + ok + "). حدّد من تريد ثم «إصدار المحدد»، فتصدر لكل طالب شهادته في ملف PDF." : "لا يوجد طالب أكمل اختباره بلا شهادة.";
+  [...readyPick].forEach(id => { if (!readyNow.some(r => r.x.id === id && !certMissing(r.d).length)) readyPick.delete(id); });
   const need = readyNow.some(r => certMissing(r.d).some(m => m === "التقدير" || m === "اسم المعلم(ة)"));
   if (need) $("ctSetupBox").open = true;
   readyNow.forEach(r => {
-    const miss = certMissing(r.d), it = document.createElement("div"); it.className = "item";
-    it.innerHTML = '<div class="grow"><b>' + esc(r.d.name) + '</b><div class="muted">رواية ' + esc(r.d.riwaya) + " • " + esc(r.d.percent) + "٪ • " + esc(r.d.grade || "—") + " • " + esc(fmtDate(r.x.graded_at)) + "</div>" +
-      (miss.length ? '<div class="err-msg" style="margin:4px 0 0">ينقص: ' + esc(miss.join("، ")) + "</div>" : "") + "</div>";
-    const b = document.createElement("button"); b.className = "btn solid"; b.textContent = "معاينة وإصدار"; b.onclick = () => openCert(r.x);
+    const miss = certMissing(r.d), it = document.createElement("div"); it.className = "item" + (readyPick.has(r.x.id) ? " picked" : "");
+    if (can("certs")) { const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "pick-cb"; cb.disabled = !!miss.length; cb.checked = readyPick.has(r.x.id);
+      cb.setAttribute("aria-label", "تحديد " + r.d.name); cb.onchange = () => { cb.checked ? readyPick.add(r.x.id) : readyPick.delete(r.x.id); it.classList.toggle("picked", cb.checked); updPickUi(); }; it.appendChild(cb); }
+    const g = document.createElement("div"); g.className = "grow";
+    g.innerHTML = "<b>" + esc(r.d.name) + '</b><div class="muted">رواية ' + esc(r.d.riwaya) + " • " + esc(r.d.percent) + "٪ • " + esc(r.d.grade || "—") + " • " + esc(fmtDate(r.x.graded_at)) + "</div>" +
+      (miss.length ? '<div class="err-msg" style="margin:4px 0 0">ينقص: ' + esc(miss.join("، ")) + "</div>" : "");
+    it.appendChild(g);
+    const b = document.createElement("button"); b.className = "btn"; b.textContent = "معاينة"; b.onclick = () => openCert(r.x);
     it.appendChild(b); box.appendChild(it);
   });
+  updPickUi();
 }
+$("bSelAll").onclick = () => { const okAll = readyNow.filter(r => !certMissing(r.d).length); const all = okAll.every(r => readyPick.has(r.x.id));
+  okAll.forEach(r => all ? readyPick.delete(r.x.id) : readyPick.add(r.x.id)); drawReady(); };
 function drawSetup() {
   const t = certTemplate(), gm = t.gradeMins || {};
   $("csTeacher").value = t.teacherName || ""; $("csTG").value = t.teacherGender || "f";
@@ -1447,25 +1523,33 @@ $("bCsSave").onclick = async () => {
   catch (e) { $("csMsg").textContent = "لم تُحفظ: " + e.message; }
 };
 $("bManual").onclick = () => openCert(null);
-/* إصدار كل الجاهزة مرة واحدة، ثم ملف PDF واحد فيه شهاداتها للطباعة */
+/* إصدار المحدد: شهادة لكل طالب، ثم تُحمَّل: ملف PDF للواحد، أو ملف ZIP فيه PDF لكل طالب */
 $("bIssueAll").onclick = async () => {
-  const list = readyNow.filter(r => !certMissing(r.d).length); if (!list.length) return;
+  const list = readyNow.filter(r => readyPick.has(r.x.id) && !certMissing(r.d).length); if (!list.length) return;
   if (!confirm("إصدار " + list.length + " شهادة رسمية بتاريخ اليوم؟\n" + list.map(r => "• " + r.d.name + " — " + r.d.grade).join("\n"))) return;
   $("bIssueAll").disabled = true; const done = [];
   try {
     for (const r of list) { $("ctReadyMsg").textContent = "جارٍ الإصدار… " + (done.length + 1) + " من " + list.length; done.push(await api.issueCertificate(r.x.id, Object.assign({}, r.d, { date: todayStr() }))); }
-    $("ctReadyMsg").textContent = "صدرت " + done.length + " شهادة. جارٍ تجهيز ملف الطباعة…";
-    downloadBlob(await certsPdf(done), "شهادات " + todayStr().split(" / ").join("-") + ".pdf");
-  } catch (e) { alert("توقف الإصدار: " + e.message + (done.length ? "\nصدرت قبل التوقف " + done.length + " شهادة." : "")); }
-  await renderCerts();
+    $("ctReadyMsg").textContent = "صدرت " + done.length + " شهادة. جارٍ تجهيز ملفات PDF…";
+    await downloadCerts(done);
+  } catch (e) { alert("توقف الإصدار: " + e.message + (done.length ? "\nصدرت قبل التوقف " + done.length + " شهادة، وتجدها في «الشهادات الصادرة»." : "")); }
+  readyPick.clear(); await renderCerts();
 };
+/* تحميل شهادات: واحدة = ملف PDF، وأكثر = ملف ZIP فيه ملف PDF مستقل لكل طالب */
+async function downloadCerts(list) {
+  if (list.length === 1) { const f = await certFile(list[0]); downloadBlob(f.blob, f.fname); return; }
+  const files = [];
+  for (const c of list) { $("ctAllMsg").textContent = "جارٍ تجهيز " + (files.length + 1) + " من " + list.length + "…"; const f = await certFile(c); files.push({ name: f.fname, data: new Uint8Array(await f.blob.arrayBuffer()) }); }
+  $("ctAllMsg").textContent = "";
+  downloadBlob(ExamZip.make(files), "شهادات (" + list.length + ") " + todayStr().split(" / ").join("-") + ".zip");
+}
 async function certsPdf(list) {
   const cv = document.createElement("canvas"); cv.width = 3508; cv.height = 2480; const pages = [];
   for (const c of list) { await ExamCert.draw(cv, Object.assign({}, c.data, { number: c.number })); pages.push(ExamCert.jpegOf(cv)); }
   return ExamCert.pdfFromJpegs(pages);
 }
 $("bCtPdfAll").onclick = async () => {
-  const list = shownCerts(); if (!list.length) return;
+  const sel = shownCerts().filter(c => certPick.has(c.id)), list = sel.length ? sel : shownCerts(); if (!list.length) return;
   $("bCtPdfAll").disabled = true; $("ctAllMsg").textContent = "جارٍ تجهيز " + list.length + " شهادة…";
   try { downloadBlob(await certsPdf(list), "الشهادات (" + list.length + ").pdf"); $("ctAllMsg").textContent = ""; }
   catch (e) { $("ctAllMsg").textContent = e.message; } finally { $("bCtPdfAll").disabled = false; }
@@ -1477,13 +1561,18 @@ function drawCertList() {
   const box = $("ctList"); box.innerHTML = list.length ? "" : '<span class="muted">' + (certCache.length ? "لا توجد شهادة بهذا البحث." : "لم تصدر أي شهادة بعد.") + "</span>";
   list.forEach(c => {
     const d = c.data || {};
-    const it = document.createElement("div"); it.className = "item";
-    it.innerHTML = '<div class="grow"><b>' + esc(d.name || "؟") + '</b> <span class="tag graded">رقم ' + esc(c.number) + '</span>' + (c.session_id ? "" : ' <span class="tag">يدوية</span>') + '<div class="muted">رواية ' + esc(d.riwaya || "") + " • " + esc(d.percent || "") + "٪ • " + esc(d.grade || "") + " • صدرت " + esc(fmtDate(c.issued_at)) + "</div></div>";
+    const it = document.createElement("div"); it.className = "item" + (certPick.has(c.id) ? " picked" : "");
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "pick-cb"; cb.checked = certPick.has(c.id); cb.setAttribute("aria-label", "تحديد شهادة " + (d.name || ""));
+    cb.onchange = () => { cb.checked ? certPick.add(c.id) : certPick.delete(c.id); it.classList.toggle("picked", cb.checked); updPickUi(); }; it.appendChild(cb);
+    it.insertAdjacentHTML("beforeend", '<div class="grow"><b>' + esc(d.name || "؟") + '</b> <span class="tag graded">رقم ' + esc(c.number) + '</span>' + (c.session_id ? "" : ' <span class="tag">يدوية</span>') + '<div class="muted">رواية ' + esc(d.riwaya || "") + " • " + esc(d.percent || "") + "٪ • " + esc(d.grade || "") + " • صدرت " + esc(fmtDate(c.issued_at)) + "</div></div>");
     const b1 = document.createElement("button"); b1.className = "btn solid"; b1.textContent = "عرض الشهادة"; b1.onclick = () => viewCert(c);
     const b2 = document.createElement("button"); b2.className = "btn"; b2.textContent = "تحميل PDF"; b2.onclick = async () => { b2.disabled = true; try { const r = await certFile(c); downloadBlob(r.blob, r.fname); } finally { b2.disabled = false; } };
     it.append(b1, b2); box.appendChild(it);
   });
+  updPickUi();
 }
+$("bCtSelAll").onclick = () => { const shown = shownCerts(), all = shown.every(c => certPick.has(c.id)); shown.forEach(c => all ? certPick.delete(c.id) : certPick.add(c.id)); drawCertList(); };
+$("bCtZip").onclick = async () => { const list = shownCerts().filter(c => certPick.has(c.id)); if (!list.length) return; $("bCtZip").disabled = true; try { await downloadCerts(list); } catch (e) { $("ctAllMsg").textContent = e.message; } finally { updPickUi(); } };
 $("ctSearch").addEventListener("input", drawCertList);
 async function certFile(c) {
   const cv = document.createElement("canvas"); cv.width = 3508; cv.height = 2480;
