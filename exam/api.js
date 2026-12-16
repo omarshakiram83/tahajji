@@ -138,6 +138,15 @@
         ok(r); return "saved";
       },
       async finalizeSession(sessionId, written) { return ok(await sb.rpc("finalize_session", { p_session: sessionId, p_written: written })); },
+      /* من في المنصة الآن، وسجل النشاط (يكتبه الخادم؛ يقرؤه الحساب الرئيسي) */
+      async presenceStart(device) { return ok(await sb.rpc("presence_start", { p_device: device })); },
+      async presenceTouch(id) { return ok(await sb.rpc("presence_touch", { p_id: id })); },
+      async presenceEnd(id) { ok(await sb.rpc("presence_end", { p_id: id })); },
+      async logEvent(action, sessionId) { try { await sb.rpc("log_event", { p_action: action, p_session: sessionId || null }); } catch (e) {} },
+      async listPresence() { return ok(await sb.from("account_sessions").select("*").order("started_at", { ascending: false }).limit(400)); },
+      async listActivity(userId, from, to) {
+        return ok(await sb.from("activity_log").select("*").eq("user_id", userId).gte("at", from).lte("at", to).order("at", { ascending: true }).limit(3000));
+      },
       async listCertificates(sessionId) { return ok(await sb.from("certificates").select("*").eq("session_id", sessionId).order("issued_at", { ascending: false })); },
       async issueCertificate(sessionId, data) {
         const r = await sb.from("certificates").insert({ session_id: sessionId || null, data }).select().single();
@@ -194,7 +203,7 @@
       if (d.settings.written_max == null) { d.settings.written_max = 40; changed = true; }
       if (d.settings.oral_max == null) { d.settings.oral_max = 60; changed = true; }
       if (!d.settings.lesson_max || !Object.keys(d.settings.lesson_max).length) { d.settings.lesson_max = {}; for (let n = 1; n <= 17; n++) d.settings.lesson_max[n] = n === 17 ? 10 : 5; changed = true; }
-      d.grades = d.grades || [];
+      d.grades = d.grades || []; d.presence = d.presence || []; d.activity = d.activity || [];
       if (changed) localStorage.setItem(KEY, JSON.stringify(d));
       return d;
     }
@@ -210,7 +219,9 @@
     const must = (u, p, msg) => { if (!can(u, p)) throw new Error(msg || "ليست لك هذه الصلاحية"); };
     const slotUser = (s, k) => k === 1 ? s.tester_id : k === 2 ? s.c1_id : s.c2_id;   // فارغ = مفتوحة لمن له هذه الخانة
     const lmOf = d => d.settings.lesson_max || {};
-    function recalc(d, s) { if (s.status !== "graded") return; const c = computeOral(s, d.grades.filter(g => g.session_id === s.id), lmOf(d)); if (c.complete) Object.assign(s, { oral: c.oral, oral_max: c.oral_max, lesson_scores: c.scores }); }
+    const act = (d, u, action, sid, details, stu) => { const s = sid ? d.sessions.find(x => x.id === sid) : null;
+      d.activity.push({ id: d.activity.length + 1, user_id: u.id, at: new Date().toISOString(), action, session_id: sid || null, student_id: stu || (s ? s.student_id : null), details: details || {} }); };
+    function recalc(d, s, u) { if (s.status !== "graded") return; const c = computeOral(s, d.grades.filter(g => g.session_id === s.id), lmOf(d)); if (c.complete) { if (u && c.oral !== s.oral) act(d, u, "result_recalc", s.id, { oral: c.oral, old: s.oral }); Object.assign(s, { oral: c.oral, oral_max: c.oral_max, lesson_scores: c.scores }); } }
     return {
       mode: "mock",
       async me() { await wait(); const d = load(); const u = d.users.find(x => x.id === cur()); return u ? userOf(u.id, u.email, u.active !== false ? exOf(u) : null) : null; },
@@ -219,8 +230,8 @@
       async signOut() { sessionStorage.removeItem("exam-mock-user"); },
       async listStudents() { await wait(); return need().d.students.slice(); },
       async addStudents(names, cohort) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); const out = names.map(name => ({ id: uid(), name, cohort: cohort || "", notes: "", active: true, created_at: new Date().toISOString() })); d.students.push(...out); save(d); return out; },
-      async updateStudent(id, p) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); Object.assign(d.students.find(s => s.id === id), p); save(d); },
-      async setWritten(id, written) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); must(u, "sessions"); const wm = d.settings.written_max; if (written != null && (written < 0 || written > wm)) throw new Error("درجة الكتابي يجب أن تكون بين 0 و" + wm); d.students.find(s => s.id === id).written = written; save(d); },
+      async updateStudent(id, p) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); const st = d.students.find(s => s.id === id); Object.assign(st, p); act(d, u, "student_edit", null, { name: st.name }, id); save(d); },
+      async setWritten(id, written) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); must(u, "sessions"); const wm = d.settings.written_max; if (written != null && (written < 0 || written > wm)) throw new Error("درجة الكتابي يجب أن تكون بين 0 و" + wm); const st = d.students.find(s => s.id === id); if (st.written !== written) act(d, u, "written_set", null, { score: written, old: st.written }, id); st.written = written; save(d); },
       async removeStudent(id) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); if (d.sessions.some(x => x.student_id === id)) { d.students.find(s => s.id === id).active = false; save(d); return "hidden"; } d.students = d.students.filter(s => s.id !== id); save(d); return "deleted"; },
       async listRiwayat() { await wait(); return need().d.riwayat; },
       async addRiwaya(name) { const { d, u } = need(); if (!u.admin) throw new Error("للمدير فقط"); if (d.riwayat.some(r => r.name === name)) throw new Error("الرواية موجودة"); const r = { id: uid(), name }; d.riwayat.push(r); save(d); return r; },
@@ -232,17 +243,21 @@
         if (d.users.some(x => x.email === email)) throw new Error("اسم الدخول مستخدم لحساب آخر");
         const sl = cleanSlots(perm.slots);
         const nu = { id: uid(), email, pw, login: login.trim(), name: (name || "").trim() || login.trim(), admin: false, active: true, can_sessions: !!perm.sessions, can_grade: sl.length > 0, grade_slots: sl, can_certs: !!perm.certs, created_at: new Date().toISOString() };
-        d.users.push(nu); save(d); return nu.id; },
+        d.users.push(nu); act(d, u, "account_create", null, { target: nu.id, name: nu.name }); save(d); return nu.id; },
       async updateAccount(id, name, active, perm) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); const t = d.users.find(x => x.id === id); if (!t) throw new Error("الحساب غير موجود");
         if (t.admin) { if (!active) throw new Error("لا يمكن تعطيل الحساب الرئيسي"); if (name) t.name = name; save(d); return; }
-        const sl = cleanSlots(perm.slots); Object.assign(t, { name: name || t.name, active: !!active, can_sessions: !!perm.sessions, can_grade: sl.length > 0, grade_slots: sl, can_certs: !!perm.certs }); save(d); },
-      async setPassword(id, pw) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); if (String(pw || "").length < 6) throw new Error("كلمة المرور 6 أحرف أو أرقام على الأقل"); d.users.find(x => x.id === id).pw = pw; save(d); },
+        const sl = cleanSlots(perm.slots), was = t.active !== false;
+        Object.assign(t, { name: name || t.name, active: !!active, can_sessions: !!perm.sessions, can_grade: sl.length > 0, grade_slots: sl, can_certs: !!perm.certs });
+        act(d, u, was === !!active ? "account_update" : active ? "account_enable" : "account_disable", null, { target: t.id, name: t.name });
+        if (!active) d.presence.filter(p => p.user_id === t.id && !p.ended_at).forEach(p => p.ended_at = new Date().toISOString()); save(d); },
+      async setPassword(id, pw) { const { d, u } = need(); if (!u.admin) throw new Error("للحساب الرئيسي فقط"); if (String(pw || "").length < 6) throw new Error("كلمة المرور 6 أحرف أو أرقام على الأقل"); const t = d.users.find(x => x.id === id); t.pw = pw; act(d, u, "password_reset", null, { target: id, name: t.name }); save(d); },
       async addExaminer(email, name, isAdmin) { const { d } = need(); d.users.push({ id: uid(), email, pw: "test", name, admin: !!isAdmin }); save(d); },
       async listSessions(f) { await wait(); let s = need().d.sessions.slice(); if (f && f.studentId) s = s.filter(x => x.student_id === f.studentId); if (f && f.riwayaId) s = s.filter(x => x.riwaya_id === f.riwayaId); return s.sort((a, b) => b.started_at.localeCompare(a.started_at)); },
-      async createSession(studentId, riwayaId, examinerId) { const { d, u } = need(); must(u, "sessions"); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: u.id, tester_id: u.id, c1_id: null, c2_id: null, lessons: null, status: "open", current_lesson: null, lesson_scores: {}, display_open: true, display_limit: 1, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); save(d); return s; },
+      async createSession(studentId, riwayaId, examinerId) { const { d, u } = need(); must(u, "sessions"); const s = { id: uid(), student_id: studentId, riwaya_id: riwayaId, examiner_id: u.id, tester_id: u.id, c1_id: null, c2_id: null, lessons: null, status: "open", current_lesson: null, lesson_scores: {}, display_open: true, display_limit: 1, display_token: tok(), display: { shown: false }, written: null, oral: null, started_at: new Date().toISOString(), updated_at: new Date().toISOString() }; d.sessions.push(s); act(d, u, "exam_start", s.id, { riwaya: (d.riwayat.find(r => r.id === riwayaId) || {}).name }); save(d); return s; },
       async getSession(id) { await wait(); return need().d.sessions.find(s => s.id === id); },
       async deleteSession(id) { await wait(); const { d, u } = need(); const s0 = d.sessions.find(x => x.id === id); if (!(u.admin || (s0 && s0.examiner_id === u.id && can(u, "sessions")))) throw new Error("ليست لك صلاحية حذف هذا الاختبار"); const c = d.certs.filter(x => x.session_id === id);
         if (c.length) throw new Error("صدرت لهذا الاختبار شهادة رقم " + c.map(x => x.number).join("، ") + "، فلا يُحذف.");
+        act(d, u, "exam_delete", id, { riwaya: s0 ? (d.riwayat.find(r => r.id === s0.riwaya_id) || {}).name : "" });
         d.sessions = d.sessions.filter(s => s.id !== id); d.marks = d.marks.filter(m => m.session_id !== id); d.grades = d.grades.filter(g => g.session_id !== id); save(d); },
       async updateSession(id, p) { if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); must(u, "sessions");
         const keys = Object.keys(p);
@@ -250,9 +265,11 @@
         if (!u.admin && keys.some(k => ["tester_id", "c1_id", "c2_id", "lessons", "examiner_id", "student_id", "riwaya_id"].includes(k))) throw new Error("تعيين المختبِر واللجنة ودروس الاختبار للحساب الرئيسي فقط");
         const s = d.sessions.find(x => x.id === id), nx = Object.assign({}, s, p), t = nx.tester_id || nx.examiner_id;
         if ((t && (t === nx.c1_id || t === nx.c2_id)) || (nx.c1_id && nx.c1_id === nx.c2_id)) throw new Error("لا يشغل شخص واحد دورين في الاختبار نفسه");
+        if (["tester_id", "c1_id", "c2_id", "lessons"].some(k => k in p && JSON.stringify(p[k]) !== JSON.stringify(s[k]))) act(d, u, "roles_change", id, { tester: nx.tester_id, c1: nx.c1_id, c2: nx.c2_id, lessons: nx.lessons });
+        if ("display_open" in p && p.display_open !== s.display_open) act(d, u, p.display_open ? "screen_open" : "screen_close", id, {});
         Object.assign(s, p, { updated_at: new Date().toISOString() }); save(d); },
       async listMarks(sid) { await wait(); return need().d.marks.filter(m => m.session_id === sid); },
-      async setMark(sid, lesson, g, on) { await wait(); if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); must(u, "sessions"); d.marks = d.marks.filter(m => !(m.session_id === sid && m.lesson === lesson && m.g === g)); if (on) d.marks.push({ session_id: sid, lesson, g }); save(d); },
+      async setMark(sid, lesson, g, on) { await wait(); if (window.__mockOffline) throw new Error("Failed to fetch"); const { d, u } = need(); must(u, "sessions"); const had = d.marks.some(m => m.session_id === sid && m.lesson === lesson && m.g === g); d.marks = d.marks.filter(m => !(m.session_id === sid && m.lesson === lesson && m.g === g)); if (on) d.marks.push({ session_id: sid, lesson, g }); if (had !== !!on) act(d, u, on ? "mark_add" : "mark_remove", sid, { page: lesson, g }); save(d); },
       async saveGrades(id, w, o, wm, om, by) {   // تصحيح نتيجة قديمة (قبل الخانات الثلاث): للحساب الرئيسي فقط
         const { d, u } = need(); const s = d.sessions.find(x => x.id === id);
         if (!u.admin) throw new Error("النتيجة تُحسب من درجات الدروس عند «إنهاء الاختبار»، ولا تُعدَّل مباشرة");
@@ -265,23 +282,33 @@
         if (!(u.active !== false && s && slotsOf(u).includes(slot) && (!owner || owner === u.id))) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة");
         const i = d.grades.findIndex(g => g.session_id === sid && g.lesson === lesson && g.slot === slot);
         if (i >= 0 && d.grades[i].by_user !== u.id && owner !== u.id) throw new Error("ليست لك صلاحية الحفظ في هذه الخانة، أو حفظ فيها عضو آخر");
-        if (score == null) { if (s.status !== "open") throw new Error("لا تُمسح درجة بعد اعتماد النتيجة"); if (i >= 0) { d.grades.splice(i, 1); save(d); return "cleared"; } return "none"; }
+        if (score == null) { if (s.status !== "open") throw new Error("لا تُمسح درجة بعد اعتماد النتيجة"); if (i >= 0) { act(d, u, "grade_clear", sid, { lesson, slot, old: d.grades[i].score }); d.grades.splice(i, 1); save(d); return "cleared"; } return "none"; }
         const mx = maxOf(lmOf(d), lesson); if (mx == null) throw new Error("لم تُحدَّد الدرجة الكاملة للدرس " + lesson + " بعد");
         if (score < 0 || score > mx) throw new Error("الدرجة يجب أن تكون بين 0 و" + mx + " (الدرجة الكاملة للدرس)");
         if (Array.isArray(s.lessons) && !s.lessons.includes(lesson)) throw new Error("الدرس " + lesson + " ليس من دروس هذا الاختبار");
         const row = { session_id: sid, lesson, slot, score, by_user: u.id, updated_at: new Date().toISOString() };
-        if (i >= 0) d.grades[i] = row; else d.grades.push(row); recalc(d, s); save(d); return "saved"; },
+        if (i >= 0) { if (d.grades[i].score !== score) act(d, u, "grade_edit", sid, { lesson, slot, score, old: d.grades[i].score }); d.grades[i] = row; } else { act(d, u, "grade_save", sid, { lesson, slot, score }); d.grades.push(row); }
+        recalc(d, s, u); save(d); return "saved"; },
       async finalizeSession(sid, w) { await wait(); const { d, u } = need(); must(u, "sessions", "ليس لديك صلاحية إنهاء الاختبار واعتماد النتيجة"); const s = d.sessions.find(x => x.id === sid);
         if (s.status === "graded" && !(u.admin || s.examiner_id === u.id || (s.tester_id || s.examiner_id) === u.id)) throw new Error("ليس لديك صلاحية تعديل هذه النتيجة");
         const wm = d.settings.written_max; if (wm == null) throw new Error("لم تُضبط الدرجة الكاملة للكتابي بعد"); if (w == null || w < 0 || w > wm) throw new Error("درجة الكتابي يجب أن تكون بين 0 و" + wm);
         const c = computeOral(s, d.grades.filter(g => g.session_id === sid), lmOf(d));
         if (!c.complete) throw new Error("لا تُعتمد النتيجة قبل اكتمال درجات الدروس");
-        Object.assign(s, { written: w, oral: c.oral, written_max: wm, oral_max: c.oral_max, lesson_scores: c.scores, status: "graded", graded_at: new Date().toISOString(), graded_by: u.id }); d.log.push({ session_id: sid, w, o: c.oral }); save(d);
+        Object.assign(s, { written: w, oral: c.oral, written_max: wm, oral_max: c.oral_max, lesson_scores: c.scores, status: "graded", graded_at: new Date().toISOString(), graded_by: u.id }); d.log.push({ session_id: sid, w, o: c.oral }); act(d, u, "result_approve", sid, { written: w, oral: c.oral, written_max: wm, oral_max: c.oral_max }); save(d);
         return Object.assign({}, c, { written: w, written_max: wm }); },
       async listCertificates(sid) { return need().d.certs.filter(c => c.session_id === sid); },
       async listAllCertificates() { return need().d.certs.slice().sort((a, b) => b.number - a.number); },
       async listAllMarks() { return need().d.marks.map(m => ({ session_id: m.session_id, lesson: m.lesson })); },
-      async issueCertificate(sid, data) { const { d, u } = need(); must(u, "certs", "ليست لك صلاحية إصدار الشهادات"); if (sid && (d.sessions.find(x => x.id === sid) || {}).status !== "graded") throw new Error("لا تصدر الشهادة قبل اعتماد النتيجة"); d.certNo++; const c = { id: uid(), number: d.certNo, session_id: sid, data, issued_at: new Date().toISOString() }; d.certs.unshift(c); save(d); return c; },
+      async issueCertificate(sid, data) { const { d, u } = need(); must(u, "certs", "ليست لك صلاحية إصدار الشهادات"); if (sid && (d.sessions.find(x => x.id === sid) || {}).status !== "graded") throw new Error("لا تصدر الشهادة قبل اعتماد النتيجة"); d.certNo++; const c = { id: uid(), number: d.certNo, session_id: sid, data, issued_at: new Date().toISOString() }; d.certs.unshift(c); act(d, u, "cert_issue", sid, { number: c.number, name: data && data.name }); save(d); return c; },
+      async presenceStart(device) { const d = load(); const u = d.users.find(x => x.id === cur() && x.active !== false); if (!u) return null; const now = Date.now();
+        d.presence.filter(p => p.user_id === u.id && !p.ended_at && now - Date.parse(p.last_seen) > 60000).forEach(p => p.ended_at = p.last_seen);
+        const p = { id: uid(), user_id: u.id, started_at: new Date().toISOString(), last_seen: new Date().toISOString(), ended_at: null, device: String(device || "").slice(0, 120) };
+        d.presence.push(p); act(d, u, "login", null, { device: p.device }); save(d); return p.id; },
+      async presenceTouch(id) { const d = load(); const u = d.users.find(x => x.id === cur() && x.active !== false); if (!u) return false; const p = d.presence.find(x => x.id === id && x.user_id === u.id && !x.ended_at && Date.now() - Date.parse(x.last_seen) < 60000); if (!p) return false; p.last_seen = new Date().toISOString(); save(d); return true; },
+      async presenceEnd(id) { const d = load(); const p = d.presence.find(x => x.id === id && !x.ended_at); if (!p) return; const u = d.users.find(x => x.id === p.user_id); p.ended_at = p.last_seen = new Date().toISOString(); if (u) act(d, u, "logout", null, {}); save(d); },
+      async logEvent(action, sid) { try { const { d, u } = need(); if (!["open_exam", "leave_exam"].includes(action)) return; act(d, u, action, sid, {}); save(d); } catch (e) {} },
+      async listPresence() { const { d, u } = need(); if (!u.admin) return []; return d.presence.slice().sort((a, b) => b.started_at.localeCompare(a.started_at)); },
+      async listActivity(userId, from, to) { const { d, u } = need(); if (!u.admin) return []; return d.activity.filter(a => a.user_id === userId && a.at >= from && a.at <= to); },
       async setDisplay(token, sid, display) { await this.updateSession(sid, { display }); if (bc) bc.postMessage({ token, display }); },
       async displayFor(token, viewer) {
         await wait(); const d = load(); const s = d.sessions.find(x => x.display_token === token && token.length >= 40); if (!s || !viewer) return null;

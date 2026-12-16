@@ -522,6 +522,8 @@ begin
   if length(coalesce(p_password, '')) < 6 then raise exception 'كلمة المرور 6 أحرف أو أرقام على الأقل'; end if;
   if not exists (select 1 from public.examiners where user_id = p_user) then raise exception 'الحساب غير موجود'; end if;
   update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')), updated_at = now() where id = p_user;
+  insert into public.activity_log (user_id, action, details)
+  values (auth.uid(), 'password_reset', jsonb_build_object('target', p_user, 'name', (select display_name from public.examiners where user_id = p_user)));
 end $$;
 revoke all on function public.admin_set_password(uuid, text) from public, anon;
 grant execute on function public.admin_set_password(uuid, text) to authenticated;
@@ -554,6 +556,186 @@ begin
 end $$;
 revoke all on function public.admin_update_account(uuid, text, boolean, boolean, int[], boolean) from public, anon;
 grant execute on function public.admin_update_account(uuid, text, boolean, boolean, int[], boolean) to authenticated;
+
+-- ───────────── من في المنصة الآن، وسجل ما فعله كل حساب ─────────────
+-- جلسة دخول لكل جهاز: تبدأ عند الدخول، ويجدّدها الجهاز كل ثوانٍ، وتنتهي عند الخروج
+-- (أو تُعدّ منتهية إذا انقطعت أكثر من دقيقة). يقرؤها الحساب الرئيسي وحده.
+create table if not exists public.account_sessions (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  started_at timestamptz not null default now(),
+  last_seen  timestamptz not null default now(),
+  ended_at   timestamptz,
+  device     text not null default ''
+);
+create index if not exists account_sessions_user on public.account_sessions (user_id, started_at desc);
+alter table public.account_sessions enable row level security;
+drop policy if exists as_read on public.account_sessions;
+create policy as_read on public.account_sessions for select to authenticated using (public.is_admin());
+
+-- سجل النشاط: يكتبه الخادم وحده (من قواعد الحفظ)، فلا يُزوَّر ولا يُحذف من المنصة
+create table if not exists public.activity_log (
+  id         bigint generated always as identity primary key,
+  user_id    uuid,
+  at         timestamptz not null default now(),
+  action     text not null,
+  session_id uuid,          -- الاختبار (بلا ربط، حتى يبقى السجل لو حُذف الاختبار)
+  student_id uuid,
+  details    jsonb not null default '{}'::jsonb
+);
+create index if not exists activity_log_user on public.activity_log (user_id, at);
+alter table public.activity_log enable row level security;
+drop policy if exists al_read on public.activity_log;
+create policy al_read on public.activity_log for select to authenticated using (public.is_admin());
+
+create or replace function public.log_act(p_action text, p_session uuid, p_details jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  insert into public.activity_log (user_id, action, session_id, student_id, details)
+  values (auth.uid(), p_action, p_session, (select student_id from public.sessions where id = p_session), coalesce(p_details, '{}'::jsonb));
+end $$;
+revoke all on function public.log_act(text, uuid, jsonb) from public, anon, authenticated;
+
+create or replace function public.presence_start(p_device text) returns uuid
+language plpgsql volatile security definer set search_path = public as $$
+declare pid uuid;
+begin
+  if not public.is_examiner() then return null; end if;
+  update public.account_sessions set ended_at = last_seen
+   where user_id = auth.uid() and ended_at is null and last_seen < now() - interval '1 minute';
+  insert into public.account_sessions (user_id, device) values (auth.uid(), left(coalesce(p_device, ''), 120)) returning id into pid;
+  perform public.log_act('login', null, jsonb_build_object('device', left(coalesce(p_device, ''), 120)));
+  return pid;
+end $$;
+create or replace function public.presence_touch(p_id uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not public.is_examiner() then return false; end if;
+  update public.account_sessions set last_seen = now()
+   where id = p_id and user_id = auth.uid() and ended_at is null and last_seen > now() - interval '1 minute';
+  return found;
+end $$;
+create or replace function public.presence_end(p_id uuid) returns void
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  update public.account_sessions set ended_at = now(), last_seen = now() where id = p_id and user_id = auth.uid() and ended_at is null;
+  if found then perform public.log_act('logout', null, '{}'::jsonb); end if;
+end $$;
+-- أحداث يبلّغ عنها الجهاز (فتح اختبار أو الخروج منه) — أسماء محددة فقط
+create or replace function public.log_event(p_action text, p_session uuid) returns void
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not public.is_examiner() or p_action not in ('open_exam', 'leave_exam') then return; end if;
+  perform public.log_act(p_action, p_session, '{}'::jsonb);
+end $$;
+revoke all on function public.presence_start(text) from public, anon;
+revoke all on function public.presence_touch(uuid) from public, anon;
+revoke all on function public.presence_end(uuid) from public, anon;
+revoke all on function public.log_event(text, uuid) from public, anon;
+grant execute on function public.presence_start(text) to authenticated;
+grant execute on function public.presence_touch(uuid) to authenticated;
+grant execute on function public.presence_end(uuid) to authenticated;
+grant execute on function public.log_event(text, uuid) to authenticated;
+
+-- قواعد تسجيل النشاط على الخادم
+create or replace function public.act_lesson_grade() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.log_act('grade_save', new.session_id, jsonb_build_object('lesson', new.lesson, 'slot', new.slot, 'score', new.score));
+  elsif tg_op = 'UPDATE' then
+    if new.score is distinct from old.score then
+      perform public.log_act('grade_edit', new.session_id, jsonb_build_object('lesson', new.lesson, 'slot', new.slot, 'score', new.score, 'old', old.score));
+    end if;
+  elsif exists (select 1 from public.sessions where id = old.session_id) then   -- لا يُسجَّل ما يُحذف مع حذف الاختبار
+    perform public.log_act('grade_clear', old.session_id, jsonb_build_object('lesson', old.lesson, 'slot', old.slot, 'old', old.score));
+  end if;
+  return null;
+end $$;
+drop trigger if exists lesson_grades_act on public.lesson_grades;
+create trigger lesson_grades_act after insert or update or delete on public.lesson_grades for each row execute function public.act_lesson_grade();
+
+create or replace function public.act_mark() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then perform public.log_act('mark_add', new.session_id, jsonb_build_object('page', new.lesson, 'g', new.g));
+  elsif exists (select 1 from public.sessions where id = old.session_id) then
+    perform public.log_act('mark_remove', old.session_id, jsonb_build_object('page', old.lesson, 'g', old.g)); end if;
+  return null;
+end $$;
+drop trigger if exists marks_act on public.marks;
+create trigger marks_act after insert or delete on public.marks for each row execute function public.act_mark();
+
+create or replace function public.act_session() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return null; end if;
+  if tg_op = 'INSERT' then
+    insert into public.activity_log (user_id, action, session_id, student_id, details)
+    values (auth.uid(), 'exam_start', new.id, new.student_id, jsonb_build_object('riwaya', (select name from public.riwayat where id = new.riwaya_id)));
+  elsif tg_op = 'DELETE' then
+    insert into public.activity_log (user_id, action, session_id, student_id, details)
+    values (auth.uid(), 'exam_delete', old.id, old.student_id, jsonb_build_object('riwaya', (select name from public.riwayat where id = old.riwaya_id)));
+  else
+    if new.status = 'graded' and (old.status <> 'graded' or new.written is distinct from old.written) then
+      perform public.log_act('result_approve', new.id, jsonb_build_object('written', new.written, 'oral', new.oral, 'written_max', new.written_max, 'oral_max', new.oral_max));
+    elsif new.status = 'graded' and new.oral is distinct from old.oral then
+      perform public.log_act('result_recalc', new.id, jsonb_build_object('oral', new.oral, 'old', old.oral));
+    end if;
+    if (new.tester_id, new.c1_id, new.c2_id, new.lessons) is distinct from (old.tester_id, old.c1_id, old.c2_id, old.lessons) then
+      perform public.log_act('roles_change', new.id, jsonb_build_object('tester', new.tester_id, 'c1', new.c1_id, 'c2', new.c2_id, 'lessons', to_jsonb(new.lessons)));
+    end if;
+    if new.display_open is distinct from old.display_open then
+      perform public.log_act(case when new.display_open then 'screen_open' else 'screen_close' end, new.id, '{}'::jsonb);
+    end if;
+  end if;
+  return null;
+end $$;
+drop trigger if exists sessions_act on public.sessions;
+create trigger sessions_act after insert or update or delete on public.sessions for each row execute function public.act_session();
+
+create or replace function public.act_certificate() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.log_act('cert_issue', new.session_id, jsonb_build_object('number', new.number, 'name', new.data->>'name'));
+  return null;
+end $$;
+drop trigger if exists certificates_act on public.certificates;
+create trigger certificates_act after insert on public.certificates for each row execute function public.act_certificate();
+
+create or replace function public.act_student() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return null; end if;
+  if new.written is distinct from old.written then
+    insert into public.activity_log (user_id, action, student_id, details) values (auth.uid(), 'written_set', new.id, jsonb_build_object('score', new.written, 'old', old.written));
+  end if;
+  if (new.name, new.cohort, new.active) is distinct from (old.name, old.cohort, old.active) then
+    insert into public.activity_log (user_id, action, student_id, details) values (auth.uid(), 'student_edit', new.id, jsonb_build_object('name', new.name));
+  end if;
+  return null;
+end $$;
+drop trigger if exists students_act on public.students;
+create trigger students_act after update on public.students for each row execute function public.act_student();
+
+-- تغييرات الحسابات (من الحساب الرئيسي) تُسجَّل أيضًا
+create or replace function public.act_examiner() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return null; end if;
+  if tg_op = 'INSERT' then
+    insert into public.activity_log (user_id, action, details) values (auth.uid(), 'account_create', jsonb_build_object('target', new.user_id, 'name', new.display_name));
+  elsif new.active is distinct from old.active then
+    insert into public.activity_log (user_id, action, details) values (auth.uid(), case when new.active then 'account_enable' else 'account_disable' end, jsonb_build_object('target', new.user_id, 'name', new.display_name));
+    if not new.active then update public.account_sessions set ended_at = now() where user_id = new.user_id and ended_at is null; end if;
+  elsif (new.can_sessions, new.grade_slots, new.can_certs, new.display_name) is distinct from (old.can_sessions, old.grade_slots, old.can_certs, old.display_name) then
+    insert into public.activity_log (user_id, action, details) values (auth.uid(), 'account_update', jsonb_build_object('target', new.user_id, 'name', new.display_name));
+  end if;
+  return null;
+end $$;
+drop trigger if exists examiners_act on public.examiners;
+create trigger examiners_act after insert or update on public.examiners for each row execute function public.act_examiner();
 
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users

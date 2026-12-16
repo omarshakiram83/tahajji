@@ -103,6 +103,12 @@ input:focus,select:focus{outline:3px solid #bfe3c9;border-color:var(--green)}
 .roles-grid input{width:18px;height:18px;min-height:0}
 .miss{color:var(--red);font-weight:700;margin-top:10px;line-height:1.9}
 .tag.off{background:#fde8e8;color:var(--red)} .tag.main{background:#eef0f8;color:var(--blue)}
+.tag.on{background:#e6f4ea;color:var(--green-d)}
+.live{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--green);margin-inline-end:6px;box-shadow:0 0 0 3px #d9efdf}
+.sess{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+.sess .acts{margin:8px 0 2px;padding:0;list-style:none;font-size:14px;line-height:1.9}
+.sess .acts li{display:flex;gap:10px}.sess .acts time{color:var(--muted);min-width:60px;font-variant-numeric:tabular-nums}
+@media print{body.print-act main,body.print-act header,body.print-act .modal:not(#mAct){display:none !important}body.print-act #mAct{position:static;background:none}body.print-act #mAct .box{box-shadow:none;max-height:none;overflow:visible}body.print-act #mAct .row{display:none}}
 .lgrade .btn{min-height:38px;padding:4px 11px;font-size:14px}
 .zoom-only{display:none !important}
 /* تكبير الدرس: يختفي كل شيء إلا سطر الدرجة المضغوط */
@@ -299,6 +305,11 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <!-- الإعدادات: حسابات اللجنة (للحساب الرئيسي) -->
   <section id="vSettings" class="hidden">
     <div class="panel">
+      <h2>من في المنصة الآن</h2>
+      <p class="muted">يتحدّث كل 10 ثوانٍ. الحساب يُعدّ داخلًا ما دامت المنصة مفتوحة عنده؛ وإن أغلقها دون «خروج» يُعدّ خارجًا بعد دقيقة.</p>
+      <div class="list" id="onlineList"></div>
+    </div>
+    <div class="panel">
       <h2>إدارة حسابات اللجنة</h2>
       <p class="muted">يدخل كل عضو من رابط المنصة نفسه باسم الدخول وكلمة المرور. الحساب الجديد «عرض فقط» حتى تمنحه صلاحية. كلمة المرور تُحفظ مشفّرة ولا تُعرض بعد حفظها.</p>
       <form id="fAcc" autocomplete="off">
@@ -469,6 +480,14 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <div class="row" style="margin-top:10px"><button class="btn solid big" id="rlSave" type="button">حفظ</button><button class="btn big" id="rlCancel" type="button">رجوع</button></div>
 </div></div>
 
+<!-- سجل الدخول والنشاط لحساب -->
+<div class="modal hidden" id="mAct"><div class="box wide">
+  <h2 id="actTitle"></h2>
+  <div class="muted" id="actSub"></div>
+  <div class="list" id="actList" style="margin-top:12px"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="actPrint" type="button">طباعة التقرير</button><button class="btn ghost" id="actClose" type="button">إغلاق</button></div>
+</div></div>
+
 <!-- شاشة الطالب: الرابط -->
 <div class="modal hidden" id="mScreen"><div class="box">
   <h2>شاشة الطالب</h2>
@@ -546,7 +565,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=34771eb8"></script>
+<script src="api.js?v=25b30bc9"></script>
 <script src="frame.js?v=78e0afaf"></script>
 <script src="cert.js?v=6bff0244"></script>
 <script src="../lessons.js?v=9e08f266"></script>
@@ -657,6 +676,7 @@ async function boot() {
 async function afterLogin() {
   $("meName").textContent = (me.name || me.email) + " • " + permSummary(me);
   if (!me.isExaminer) return show("vNoAccess");
+  presence();
   await loadBasics();
   const last = (() => { try { return JSON.parse(localStorage.getItem("exam-last") || "null"); } catch (e) { return null; } })();
   show("vStart");
@@ -688,9 +708,26 @@ $("fLogin").addEventListener("submit", async e => {
   catch (err) { $("lErr").textContent = /invalid/i.test(err.message) ? "اسم الدخول أو كلمة المرور غير صحيحة" : err.message; }
 });
 $("bDemo").onclick = async () => { try { me = await api.signIn("admin@test", "test"); await afterLogin(); } catch (e) { $("lErr").textContent = e.message; } };
+/* جلسة الدخول: تُعلم الحساب الرئيسي أن هذا الحساب داخل الآن، ومنذ متى */
+const PKEY = "exam-presence";
+const deviceName = () => { const u = navigator.userAgent; const dev = /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome).*Mobile/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "آيباد" : /iPhone/.test(u) ? "آيفون" : /Android/.test(u) ? "أندرويد" : /Windows/.test(u) ? "ويندوز" : /Mac/.test(u) ? "ماك" : /Linux/.test(u) ? "لينكس" : "جهاز";
+  const br = /Edg\//.test(u) ? "Edge" : /CriOS|Chrome\//.test(u) ? "Chrome" : /FxiOS|Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : ""; return dev + (br ? " • " + br : ""); };
+let presenceId = null;
+async function presence() {
+  if (!me || !me.isExaminer || !api) return;
+  try {
+    if (!presenceId) { try { presenceId = sessionStorage.getItem(PKEY); } catch (e) {} }
+    if (presenceId && await api.presenceTouch(presenceId)) return;
+    presenceId = await api.presenceStart(deviceName());
+    try { if (presenceId) sessionStorage.setItem(PKEY, presenceId); } catch (e) {}
+  } catch (e) {}
+}
+setInterval(presence, 20000);
 $("bOut").onclick = async () => {
   if ((pending || failed.length) && !confirm("بعض التغييرات لم تُحفظ بعد. هل تريد الخروج؟")) return;
   pending = 0; failed = []; S = null; me = null;
+  try { if (presenceId) await api.presenceEnd(presenceId); } catch (e) {}
+  try { sessionStorage.removeItem(PKEY); } catch (e) {}
   try { await api.signOut(); } catch (e) {}
   location.replace(location.pathname + (window.ExamApi.mock ? "?mock=1" : ""));   // صفحة الدخول (اسم الدخول وكلمة المرور)
 };
@@ -762,6 +799,7 @@ async function openSession(id) {
   S = await api.getSession(id);
   const [ms, gr] = await Promise.all([api.listMarks(id), api.listLessonGrades(id).catch(() => [])]);
   gradesNow = gr; dirty = {}; followOn = !isRunner(); $("followCb").checked = followOn;
+  api.logEvent("open_exam", id);
   marks = {}; ms.forEach(m => (marks[m.lesson] = marks[m.lesson] || new Set()).add(m.g));
   $("xName").textContent = stName(S.student_id);
   $("xMeta").textContent = "رواية " + rwName(S.riwaya_id) + " • " + fmtDate(S.started_at) + (S.status === "graded" ? " • مكتمل" : "");
@@ -790,6 +828,7 @@ $("bLeave").onclick = async () => {
   if (failed.length && !confirm("بعض التغييرات لم تُحفظ بعد بسبب الاتصال. الخروج الآن قد يضيّعها. هل تريد الخروج؟")) return;
   if (shown) await closeWord();
   if (isRunner()) pushDisplay(true);
+  if (S) api.logEvent("leave_exam", S.id);
   setZoom(false); S = null; gradesNow = []; $("hdr").classList.remove("hidden"); show("vStart"); onPick(); refreshSave();
 };
 
@@ -1524,6 +1563,7 @@ async function renderSettings() {
     const g = document.createElement("div"); g.className = "grow";
     g.innerHTML = "<b>" + esc(a.display_name || a.login || "") + "</b> " + (a.is_admin ? '<span class="tag main">الحساب الرئيسي</span>' : off ? '<span class="tag off">معطّل</span>' : '<span class="tag graded">مفعّل</span>') +
       '<div class="muted">اسم الدخول: ' + esc(a.login || "—") + (a.is_admin ? " • كل الصلاحيات" : " • " + (perms.length ? perms.join("، ") : "عرض فقط")) + "</div>" +
+      '<div class="muted" style="font-size:13px" data-last="' + esc(a.user_id) + '"></div>' +
       (a.is_admin ? "" : '<div class="perms">' + permBoxes(a) + "</div>");
     d.appendChild(g);
     if (!a.is_admin) {
@@ -1532,6 +1572,7 @@ async function renderSettings() {
       const perm = () => { const o = { slots: [] }; g.querySelectorAll("input[data-p]").forEach(i => o[i.dataset.p] = i.checked); g.querySelectorAll("input[data-slot]:checked").forEach(i => o.slots.push(+i.dataset.slot)); return o; };
       const run = async (b, fn, done) => { b.disabled = true; $("accErr").textContent = ""; try { await fn(); if (done) alert(done); await renderSettings(); } catch (e) { $("accErr").textContent = (a.display_name || a.login) + ": " + e.message; b.disabled = false; } };
       const bs = mk("حفظ الصلاحيات", "solid", () => run(bs, () => api.updateAccount(a.user_id, null, !off, perm())));
+      mk("سجل الدخول والنشاط", "", () => openHistory(a.user_id));
       const bp = mk("كلمة مرور جديدة", "", () => {
         const pw = prompt("كلمة المرور الجديدة لـ " + (a.display_name || a.login) + " (6 على الأقل):"); if (pw == null) return;
         if (pw.length < 6) { $("accErr").textContent = "كلمة المرور 6 أحرف أو أرقام على الأقل"; return; }
@@ -1543,9 +1584,114 @@ async function renderSettings() {
       });
       d.appendChild(bar);
     }
+    if (a.is_admin) { const bar = document.createElement("div"); bar.className = "row"; bar.style.cssText = "margin:0;flex:0 0 auto"; const h = document.createElement("button"); h.type = "button"; h.className = "btn"; h.textContent = "سجل الدخول والنشاط"; h.onclick = () => openHistory(a.user_id); bar.appendChild(h); d.appendChild(bar); }
     box.appendChild(d);
   });
+  renderOnline();
 }
+/* ───── من في المنصة، وسجل الدخول والنشاط ───── */
+let presenceAll = [];
+const ONLINE_MS = 70000;
+const isOnline = p => !p.ended_at && Date.now() - Date.parse(p.last_seen) < ONLINE_MS;
+const pEnd = p => isOnline(p) ? Date.now() : Date.parse(p.ended_at || p.last_seen);
+const clock = iso => { try { return new Date(iso).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+const dayClock = iso => { try { return new Date(iso).toLocaleString("ar", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }); } catch (e) { return iso; } };
+function fmtDur(ms) {
+  const m = Math.max(0, Math.round(ms / 60000)); if (m < 1) return "أقل من دقيقة";
+  const h = Math.floor(m / 60), r = m % 60;
+  const hs = h === 0 ? "" : h === 1 ? "ساعة" : h === 2 ? "ساعتان" : h <= 10 ? h + " ساعات" : h + " ساعة";
+  const ms_ = r === 0 ? "" : r === 1 ? "دقيقة" : r === 2 ? "دقيقتان" : r <= 10 ? r + " دقائق" : r + " دقيقة";
+  return [hs, ms_].filter(Boolean).join(" و");
+}
+async function renderOnline() {
+  try { presenceAll = await api.listPresence(); } catch (e) { $("onlineList").innerHTML = '<span class="err-msg">' + esc(e.message) + "</span>"; return; }
+  const on = presenceAll.filter(isOnline), box = $("onlineList");
+  box.innerHTML = on.length ? "" : '<span class="muted">لا أحد داخل المنصة الآن.</span>';
+  on.forEach(p => {
+    const d = document.createElement("div"); d.className = "item";
+    d.innerHTML = '<div class="grow"><span class="live"></span><b>' + esc(accName(p.user_id) || "؟") + '</b> <span class="tag on">داخل الآن</span><div class="muted">منذ ' + esc(clock(p.started_at)) + " • المدة: " + esc(fmtDur(pEnd(p) - Date.parse(p.started_at))) + (p.device ? " • " + esc(p.device) : "") + "</div></div>";
+    const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "ما فعله حتى الآن"; b.onclick = () => openHistory(p.user_id, p.id); d.appendChild(b);
+    box.appendChild(d);
+  });
+  // آخر دخول بجانب كل حساب
+  document.querySelectorAll("#accList [data-last]").forEach(el => {
+    const ps = presenceAll.filter(p => p.user_id === el.dataset.last);
+    el.textContent = !ps.length ? "لم يدخل بعد" : ps.some(isOnline) ? "داخل الآن" : "آخر دخول: " + dayClock(ps[0].started_at) + " (" + fmtDur(pEnd(ps[0]) - Date.parse(ps[0].started_at)) + ")";
+  });
+}
+setInterval(() => { if (me && me.isAdmin && !$("vSettings").classList.contains("hidden")) renderOnline(); }, 10000);
+/* وصف كل عمل في التقرير */
+function actText(a) {
+  const x = a.details || {}, st = a.student_id ? stName(a.student_id) : "", L = x.lesson != null ? lessonName(x.lesson) : "", sl = x.slot ? SLOT_NAMES[x.slot] : "";
+  switch (a.action) {
+    case "login": return "دخل المنصة" + (x.device ? " من " + x.device : "");
+    case "logout": return "خرج من المنصة";
+    case "open_exam": return "فتح اختبار " + st;
+    case "leave_exam": return "خرج من اختبار " + st;
+    case "exam_start": return "بدأ اختبارًا لـ " + st + (x.riwaya ? " (" + x.riwaya + ")" : "");
+    case "exam_delete": return "حذف اختبار " + st + (x.riwaya ? " (" + x.riwaya + ")" : "");
+    case "grade_save": return "حفظ درجة " + L + " في خانة " + sl + ": " + fmtN(x.score) + " — " + st;
+    case "grade_edit": return "عدّل درجة " + L + " في خانة " + sl + " من " + fmtN(x.old) + " إلى " + fmtN(x.score) + " — " + st;
+    case "grade_clear": return "مسح درجة " + L + " في خانة " + sl + " (كانت " + fmtN(x.old) + ") — " + st;
+    case "mark_add": return "علّم " + (a.n > 1 ? a.n + " مربعات" : "مربعًا") + " في " + (pageLabel(x.page) || "الدرس") + " — " + st;
+    case "mark_remove": return "أزال " + (a.n > 1 ? a.n + " علامات" : "علامة") + " في " + (pageLabel(x.page) || "الدرس") + " — " + st;
+    case "result_approve": return "اعتمد نتيجة " + st + ": الكتابي " + fmtN(x.written) + " من " + fmtN(x.written_max) + "، الشفاهي " + fmtN(x.oral) + " من " + fmtN(x.oral_max);
+    case "result_recalc": return "أُعيد حساب الشفاهي لـ " + st + " بعد تعديل درجة: " + fmtN(x.oral);
+    case "roles_change": return "عيّن اللجنة لاختبار " + st + ": " + [x.tester, x.c1, x.c2].map((id, i) => SLOT_NAMES[i + 1] + " " + (accName(id) || "مفتوحة")).join("، ");
+    case "screen_open": return "فتح رابط شاشة الطالب — " + st;
+    case "screen_close": return "أغلق رابط شاشة الطالب — " + st;
+    case "cert_issue": return "أصدر الشهادة رقم " + x.number + (x.name ? " لـ " + x.name : "");
+    case "written_set": return "درجة الكتابي لـ " + st + ": " + (x.score == null ? "مُسحت" : fmtN(x.score)) + (x.old != null ? " (كانت " + fmtN(x.old) + ")" : "");
+    case "student_edit": return "عدّل بيانات الطالب " + (x.name || st);
+    case "account_create": return "أنشأ حساب " + (x.name || accName(x.target));
+    case "account_update": return "غيّر صلاحيات حساب " + (x.name || accName(x.target));
+    case "account_disable": return "عطّل حساب " + (x.name || accName(x.target));
+    case "account_enable": return "فعّل حساب " + (x.name || accName(x.target));
+    case "password_reset": return "غيّر كلمة مرور " + (x.name || accName(x.target));
+    default: return a.action;
+  }
+}
+/* علامات متتالية في الصفحة نفسها تُجمع في سطر واحد */
+function groupActs(list) {
+  const out = [];
+  list.forEach(a => { const p = out[out.length - 1];
+    if (p && (a.action === "mark_add" || a.action === "mark_remove") && p.action === a.action && p.session_id === a.session_id && (p.details || {}).page === (a.details || {}).page) p.n++;
+    else out.push(Object.assign({ n: 1 }, a)); });
+  return out;
+}
+async function openHistory(userId, openId) {
+  $("actTitle").textContent = "سجل الدخول والنشاط: " + (accName(userId) || "");
+  $("actSub").textContent = "جارٍ التحميل…"; $("actList").innerHTML = ""; $("mAct").classList.remove("hidden");
+  try { presenceAll = await api.listPresence(); } catch (e) { $("actSub").textContent = e.message; return; }
+  const ps = presenceAll.filter(p => p.user_id === userId).slice(0, 30);
+  $("actSub").textContent = ps.length ? "آخر " + ps.length + " مرة دخل فيها (الأحدث أولًا). اضغط «التقرير» لترى ما فعله." : "لم يدخل هذا الحساب بعد.";
+  for (const p of ps) {
+    const d = document.createElement("div"); d.className = "sess";
+    const on = isOnline(p);
+    d.innerHTML = '<div class="row" style="margin:0;align-items:center;justify-content:space-between"><div><b>' + (on ? '<span class="live"></span>' : "") + esc(dayClock(p.started_at)) + "</b>" +
+      '<div class="muted">' + (on ? "داخل الآن" : "خرج " + esc(clock(p.ended_at || p.last_seen)) + (p.ended_at ? "" : " (أُغلقت الصفحة)")) + " • المدة: " + esc(fmtDur(pEnd(p) - Date.parse(p.started_at))) + (p.device ? " • " + esc(p.device) : "") + "</div></div></div>";
+    const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "التقرير"; d.querySelector(".row").appendChild(b);
+    const ul = document.createElement("ul"); ul.className = "acts hidden"; d.appendChild(ul);
+    const load = async () => {
+      if (!ul.classList.contains("hidden")) { ul.classList.add("hidden"); b.textContent = "التقرير"; return; }
+      ul.innerHTML = '<li class="muted">جارٍ التحميل…</li>'; ul.classList.remove("hidden"); b.textContent = "إخفاء التقرير";
+      try {
+        const from = new Date(Date.parse(p.started_at) - 1000).toISOString(), to = new Date(pEnd(p) + 5000).toISOString();
+        const acts = groupActs(await api.listActivity(userId, from, to));
+        const work = acts.filter(a => a.action !== "login" && a.action !== "logout");
+        const cnt = k => acts.filter(a => a.action === k).reduce((s, a) => s + a.n, 0);
+        const sum = [cnt("grade_save") + cnt("grade_edit") && "درجات محفوظة أو معدّلة: " + (cnt("grade_save") + cnt("grade_edit")), cnt("mark_add") && "مربعات معلَّمة: " + cnt("mark_add"),
+          cnt("result_approve") && "نتائج معتمدة: " + cnt("result_approve"), cnt("cert_issue") && "شهادات: " + cnt("cert_issue")].filter(Boolean).join(" • ");
+        ul.innerHTML = (sum ? '<li style="font-weight:700">' + esc(sum) + "</li>" : "") + (work.length ? "" : '<li class="muted">دخل ولم يغيّر شيئًا.</li>') +
+          acts.map(a => '<li><time>' + esc(clock(a.at)) + "</time><span>" + esc(actText(a)) + "</span></li>").join("");
+      } catch (e) { ul.innerHTML = '<li class="err-msg">' + esc(e.message) + "</li>"; }
+    };
+    b.onclick = load; $("actList").appendChild(d);
+    if (p.id === openId) load();
+  }
+}
+$("actClose").onclick = () => $("mAct").classList.add("hidden");
+$("actPrint").onclick = () => { document.body.classList.add("print-act"); print(); setTimeout(() => document.body.classList.remove("print-act"), 500); };
 $("fAcc").addEventListener("submit", async e => {
   e.preventDefault(); const msg = $("acMsg"); msg.className = "muted"; msg.textContent = "";
   const login = $("acLogin").value.replace(/\s+/g, " ").trim(), name = $("acName").value.trim(), pw = $("acPw").value;
