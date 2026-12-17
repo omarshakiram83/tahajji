@@ -128,7 +128,6 @@ body.inplace #side{position:absolute; left:2.2vw; top:50%; transform:translateY(
 #ttl .main{white-space:nowrap}
 /* العنوان كاملًا لا يختفي تحت أزرار الصوت والفيديو: يُترك مكانها، والسطر الثاني أصغر قليلًا */
 /* العنوان أكبر؛ وقياس السطر الثاني بعرض كلماته (لا بعرض السطر كله) حتى يصغر وحده إن لم يتسع بين اسم الدرس والأزرار */
-body.inplace #ttl{font-size:clamp(18px, min(7.4vh, 6.2vw), 88px)}
 body.inplace #ttl .sub{font-size:.8em; display:table; margin-inline:auto}
 @media (max-aspect-ratio:1/1){ body.inplace #ttl{min-width:0; max-width:100%} body.inplace #ttl .main, body.inplace #ttl .sub{white-space:normal} }
 @media (max-aspect-ratio:1/1){ body.inplace #side{top:.6vh; transform:none}
@@ -432,7 +431,15 @@ function fitCards(){
         const L2 = (getComputedStyle(sd).display !== 'none' && sd.offsetWidth ? sd.getBoundingClientRect().right - top.getBoundingClientRect().left : 0) + gapPx;
         const fitAt = v => { ls.style.fontSize = v + 'px'; ttl.style.fontSize = v + 'px'; const Rr = ls.offsetWidth + lgW + gapPx;
           ttl.style.paddingRight = Rr + 'px'; ttl.style.paddingLeft = L2 + 'px'; return wide() <= ttl.clientWidth - Rr - L2; };
-        let v = Math.max(parseFloat(getComputedStyle(ttl).fontSize), lsBase); while (!fitAt(v) && v > 12) v *= 0.96;
+        // حجم واحد في كل الدروس: يُحسب بأطول اسم درس وأطول عنوان في الدورة (مكتوبة مؤقتًا في مكانها)، ثم يُعاد نص هذا الدرس
+        const mn = ttl.querySelector('.main'), sb = ttl.querySelector('.sub'), keep = [ls.textContent, mn && mn.textContent, sb ? sb.textContent : null];
+        const sdOn = getComputedStyle(sd).display !== 'none' && sd.offsetWidth, Lr = sdOn ? Math.max(L2, 0.25 * top.clientWidth) : L2;
+        ls.textContent = 'الدرس السادس عشر'; if (mn) mn.textContent = 'تطبيقات على الشدة والسكون مع المد';
+        let tmpSub = null; if (sb) sb.textContent = 'الألف الصغيرة ، الواو الصغيرة ، والياء الصغيرة'; else { tmpSub = document.createElement('span'); tmpSub.className = 'sub'; tmpSub.textContent = 'الألف الصغيرة ، الواو الصغيرة ، والياء الصغيرة'; ttl.append(tmpSub); }
+        const fitRef = v => { ls.style.fontSize = v + 'px'; ttl.style.fontSize = v + 'px'; const Rr = ls.offsetWidth + lgW + gapPx; return wide() <= ttl.clientWidth - Rr - Lr; };
+        let v = lsBase; while (!fitRef(v) && v > 12) v *= 0.97;
+        ls.textContent = keep[0]; if (mn) mn.textContent = keep[1]; if (sb) sb.textContent = keep[2]; if (tmpSub) tmpSub.remove();
+        while (!fitAt(v) && v > 12) v *= 0.97;
       }
     } else {
       ttl.style.fontSize = '';   // phone, portrait: lesson label, then the lesson title, then the controls
