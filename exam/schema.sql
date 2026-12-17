@@ -1000,6 +1000,25 @@ create trigger certificates_act after insert or delete on public.certificates fo
 update public.marks set lesson = 'lesson09-shadda-1.html', g = g + 36 where lesson = 'lesson09-shadda-2.html';
 update public.sessions set current_lesson = 'lesson09-shadda-1.html' where current_lesson = 'lesson09-shadda-2.html';
 
+-- ───────────── واجهة خاصة لحساب الإدارة العليا ─────────────
+-- ui_style = 'director' يعرض لوحة القيادة الخاصة، و title هي الصفة التي تظهر تحت الاسم.
+-- لا يغيّرهما إلا المالك (أو من Supabase مباشرة)، فلا يمنح أحدٌ نفسه هذه الواجهة.
+alter table public.examiners add column if not exists ui_style text not null default '';
+alter table public.examiners add column if not exists title    text not null default '';
+create or replace function public.guard_examiners_ui() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.db_owner_context() or public.is_owner() then return new; end if;
+  if tg_op = 'INSERT' then
+    if coalesce(new.ui_style, '') <> '' or coalesce(new.title, '') <> '' then raise exception 'الواجهة الخاصة يمنحها المالك فقط'; end if;
+  elsif (new.ui_style, new.title) is distinct from (old.ui_style, old.title) then
+    raise exception 'الواجهة الخاصة يمنحها المالك فقط';
+  end if;
+  return new;
+end $$;
+drop trigger if exists examiners_guard_ui on public.examiners;
+create trigger examiners_guard_ui before insert or update on public.examiners for each row execute function public.guard_examiners_ui();
+
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users
 insert into public.examiners (user_id, display_name, is_admin)

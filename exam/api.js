@@ -36,6 +36,7 @@
     const slots = admin ? [1, 2, 3] : !active ? [] : (Array.isArray(ex.grade_slots) ? ex.grade_slots : ex.can_grade ? [1, 2, 3] : []).map(Number);
     return { id, email, name: ex ? ex.display_name : "", login: ex ? ex.login || "" : "", isExaminer: active, isAdmin: admin, slots,
       examOnly: active && !admin && !!ex.exam_only, isOwner: admin && !!ex.is_owner,
+      ui: active && ex.ui_style ? String(ex.ui_style) : "", title: ex && ex.title ? String(ex.title) : "",
       can: { sessions: admin || (active && !!ex.can_sessions), grade: slots.length > 0, certs: admin || (active && !!ex.can_certs) } };
   }
 
@@ -178,6 +179,7 @@
       async presenceEnd(id) { ok(await sb.rpc("presence_end", { p_id: id })); },
       async logEvent(action, sessionId) { try { await sb.rpc("log_event", { p_action: action, p_session: sessionId || null }); } catch (e) {} },
       async listPresence() { return ok(await sb.from("account_sessions").select("*").order("started_at", { ascending: false }).limit(400)); },
+      async listRecentActivity(n) { return ok(await sb.from("activity_log").select("*").order("at", { ascending: false }).limit(n || 12)); },
       async listActivity(userId, from, to) {
         return ok(await sb.from("activity_log").select("*").eq("user_id", userId).gte("at", from).lte("at", to).order("at", { ascending: true }).limit(3000));
       },
@@ -247,7 +249,7 @@
     const cur = () => { try { return sessionStorage.getItem("exam-mock-user"); } catch (e) { return null; } };
     function need() { const d = load(); const u = d.users.find(x => x.id === cur() && x.active !== false); if (!u) throw new Error("غير مسجّل أو الحساب معطّل"); return { d, u }; }
     const slotsOf = u => u.admin ? [1, 2, 3] : Array.isArray(u.grade_slots) ? u.grade_slots : u.can_grade ? [1, 2, 3] : [];
-    const exOf = u => ({ display_name: u.name, login: u.login, is_admin: !!u.admin, active: u.active !== false, can_sessions: !!u.can_sessions, can_grade: slotsOf(u).length > 0, grade_slots: slotsOf(u), can_certs: !!u.can_certs, exam_only: !!u.exam_only, is_owner: !!(u.owner || u.id === "u-admin") });
+    const exOf = u => ({ display_name: u.name, login: u.login, is_admin: !!u.admin, active: u.active !== false, can_sessions: !!u.can_sessions, can_grade: slotsOf(u).length > 0, grade_slots: slotsOf(u), can_certs: !!u.can_certs, exam_only: !!u.exam_only, is_owner: !!(u.owner || u.id === "u-admin"), ui_style: u.ui_style || "", title: u.title || "" });
     const cleanSlots = a => Array.from(new Set((a || []).map(Number).filter(k => k >= 1 && k <= 3))).sort();
     const can = (u, p) => u.active !== false && (u.admin || !!u["can_" + p]);
     const must = (u, p, msg) => { if (!can(u, p)) throw new Error(msg || "ليست لك هذه الصلاحية"); };
@@ -379,6 +381,7 @@
       async presenceEnd(id) { const d = load(); const p = d.presence.find(x => x.id === id && !x.ended_at); if (!p) return; const u = d.users.find(x => x.id === p.user_id); p.ended_at = p.last_seen = new Date().toISOString(); if (u) act(d, u, "logout", null, {}); save(d); },
       async logEvent(action, sid) { try { const { d, u } = need(); if (!["open_exam", "leave_exam"].includes(action)) return; act(d, u, action, sid, {}); save(d); } catch (e) {} },
       async listPresence() { const { d, u } = need(); if (!u.admin) return []; return d.presence.slice().sort((a, b) => b.started_at.localeCompare(a.started_at)); },
+      async listRecentActivity(n) { const { d, u } = need(); if (!u.admin) return []; return d.activity.slice().sort((a, b) => b.at.localeCompare(a.at)).slice(0, n || 12); },
       async listActivity(userId, from, to) { const { d, u } = need(); if (!u.admin) return []; return d.activity.filter(a => a.user_id === userId && a.at >= from && a.at <= to); },
       async setDisplay(token, sid, display) { await this.updateSession(sid, { display }); if (bc) bc.postMessage({ token, display }); },
       async displayFor(token, viewer) {

@@ -183,6 +183,78 @@ table.rt td.n{font-variant-numeric:tabular-nums;font-weight:700}
 table{width:100%;border-collapse:collapse}
 th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size:15px}
 .mock-banner{background:#fff4d6;color:#8a6100;text-align:center;padding:6px;font-weight:700;font-size:14px}
+
+/* ───── واجهة الإدارة العليا (حساب ui_style = director) ───── */
+body.theme-dir{--green:#0f6b52;--green-d:#0b4f3d;--bg:#f6efdf;--line:#e4d6b0;--gold:#c9a24a;--gold-l:#e9cf8c;--emer:#0d4a3a;--emer-d:#08342a;--ivory:#fdf9ef}
+body.theme-dir header.bar{background:linear-gradient(90deg,var(--emer-d),var(--emer) 55%,#11604b);border-bottom:3px solid var(--gold);color:var(--ivory)}
+body.theme-dir header.bar .t{color:var(--gold-l);font-family:'Amiri',serif;font-size:21px}
+body.theme-dir header.bar #meName{color:#e8dcc0}
+body.theme-dir header.bar .btn.ghost{color:var(--ivory)}
+body.theme-dir header.bar .btn.ghost:hover,body.theme-dir header.bar .btn.ghost.on{color:var(--emer-d);background:var(--gold-l)}
+body.theme-dir header.bar img{background:var(--ivory);border-radius:50%;padding:3px;box-shadow:0 0 0 2px var(--gold)}
+body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,74,.12)}
+#vDash{font-family:'Noto Kufi Arabic',system-ui,sans-serif}
+.dz-hero{position:relative;overflow:hidden;border-radius:26px;padding:26px 26px 22px;color:var(--ivory);background-color:var(--emer);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23e9cf8c' stroke-opacity='.16' stroke-width='1.1'%3E%3Cpath d='M36 14 L42.4 29.6 L58 36 L42.4 42.4 L36 58 L29.6 42.4 L14 36 L29.6 29.6Z'/%3E%3Crect x='24' y='24' width='24' height='24'/%3E%3Crect x='24' y='24' width='24' height='24' transform='rotate(45 36 36)'/%3E%3Cpath d='M0 0 L8 8 M72 0 L64 8 M0 72 L8 64 M72 72 L64 64'/%3E%3C/g%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 50% 0%,rgba(233,207,140,.22),transparent 60%),linear-gradient(160deg,#0f5a46,#082f26);
+  box-shadow:0 14px 40px rgba(8,52,42,.28)}
+.dz-hero::before{content:"";position:absolute;inset:10px;border:1.5px solid rgba(233,207,140,.55);border-radius:18px;pointer-events:none}
+.dz-hero::after{content:"";position:absolute;inset:15px;border:1px solid rgba(233,207,140,.22);border-radius:14px;pointer-events:none}
+.dz-top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.dz-greet{font-family:'Amiri',serif;font-size:clamp(20px,2.6vw,27px);color:var(--gold-l);line-height:1.5}
+.dz-greet small{display:block;font-size:.72em;color:#e8dcc0}
+.dz-clock{text-align:center;border:1px solid rgba(233,207,140,.5);border-radius:16px;padding:8px 18px;background:rgba(8,52,42,.45)}
+.dz-clock b{display:block;font-size:clamp(24px,3vw,32px);letter-spacing:.5px;color:var(--ivory);font-variant-numeric:tabular-nums}
+.dz-clock span{font-size:12px;color:var(--gold-l)}
+.dz-center{position:relative;text-align:center;margin:8px 0 4px}
+.dz-medal{width:118px;height:118px;margin:0 auto 6px;border-radius:50%;padding:9px;background:radial-gradient(circle,#fffaf0 58%,#f1e2b8);box-shadow:0 0 0 3px var(--gold),0 0 0 7px rgba(233,207,140,.25),0 0 0 8px var(--gold),0 10px 30px rgba(0,0,0,.35)}
+.dz-medal img{width:100%;height:100%;object-fit:contain}
+.dz-name{font-family:'Aref Ruqaa','Amiri',serif;font-weight:700;font-size:clamp(34px,5.6vw,62px);line-height:1.35;margin:6px 0 0;
+  background:linear-gradient(180deg,#fff6dc 10%,#e9cf8c 55%,#c9a24a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 2px 14px rgba(0,0,0,.18)}
+.dz-dua{font-family:'Amiri',serif;font-size:clamp(17px,2.1vw,22px);color:var(--gold-l);margin-top:2px}
+.dz-title{font-size:clamp(13px,1.5vw,15px);color:#e8dcc0;margin-top:8px}
+.dz-orn{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--gold);margin:10px auto 0;max-width:520px}
+.dz-orn::before,.dz-orn::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.dz-dates{position:relative;display:flex;justify-content:center;gap:10px 22px;flex-wrap:wrap;margin-top:12px;font-size:clamp(14px,1.7vw,17px)}
+.dz-dates span{display:inline-flex;gap:8px;align-items:center}
+.dz-dates i{font-style:normal;color:var(--gold-l);font-size:12px;border:1px solid rgba(233,207,140,.5);border-radius:999px;padding:1px 9px}
+.dz-card{position:relative;background:var(--ivory);border:1px solid var(--line);border-radius:22px;padding:20px 22px;margin-top:16px;box-shadow:0 6px 22px rgba(13,74,58,.07)}
+.dz-card h3{margin:0 0 12px;font-family:'Amiri',serif;font-size:24px;color:var(--emer);display:flex;align-items:center;gap:10px}
+.dz-card h3 svg{flex:0 0 auto}
+.dz-card h3 .sp{flex:1}
+.dz-naf{text-align:center;background:linear-gradient(180deg,#fffcf3,#f8efd7);border-color:#dcc58a;overflow:hidden}
+.dz-naf::before,.dz-naf::after{content:"";position:absolute;width:64px;height:64px;border:2px solid var(--gold);opacity:.55}
+.dz-naf::before{top:10px;right:10px;border-left:0;border-bottom:0;border-top-right-radius:14px}
+.dz-naf::after{bottom:10px;left:10px;border-right:0;border-top:0;border-bottom-left-radius:14px}
+.dz-naf h3{justify-content:center}
+#nafText{font-family:'Amiri',serif;font-size:clamp(23px,3.2vw,34px);line-height:1.9;color:var(--emer-d);min-height:2.2em;transition:opacity .6s}
+#nafSrc{color:#8a6a1f;font-size:14px;margin-top:4px;transition:opacity .6s}
+.dz-naf .nav{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.dz-naf .nav button{border:1px solid var(--gold);background:#fff;color:var(--emer);border-radius:999px;min-width:44px;min-height:40px;font-size:18px}
+.dz-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:16px}
+@media (max-width:1100px){.dz-kpis{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:600px){.dz-kpis{grid-template-columns:repeat(2,1fr)}}
+.dz-kpi{position:relative;text-align:right;background:#fff;border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:18px;padding:14px 16px;cursor:pointer;min-height:44px;font:inherit;color:inherit}
+.dz-kpi:hover{box-shadow:0 6px 18px rgba(13,74,58,.12)}
+.dz-kpi .l{color:#6b5a2e;font-size:14px;font-weight:600}
+.dz-kpi .v{font-size:32px;font-weight:700;color:var(--emer);line-height:1.3}
+.dz-kpi .s{color:var(--muted);font-size:13px}
+.dz-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dz-two .dz-card{margin-top:16px}
+.dz-al{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid var(--line);margin-bottom:8px}
+.dz-al .ic{flex:0 0 34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;background:var(--emer)}
+.dz-al.k-warn .ic{background:#b7791f}.dz-al.k-live .ic{background:#c0392b}.dz-al.k-ok .ic{background:var(--green)}
+.dz-al .grow{flex:1}
+.dz-al .btn{min-height:38px;padding:4px 12px}
+.dz-up{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.dz-up:last-child{border-bottom:0}
+.dz-up .t{flex:0 0 auto;color:#8a6a1f;font-size:13px;min-width:84px}
+.dz-up b{color:var(--emer)}
+.dz-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.dz-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;background:#fff;border:1px solid var(--line);border-radius:18px;color:var(--emer);font-weight:700;font-size:15px;text-decoration:none;padding:10px;text-align:center}
+.dz-q:hover{background:var(--emer);color:var(--gold-l);border-color:var(--emer)}
+.dz-q svg{width:34px;height:34px}
+@media (max-width:820px){.dz-two{grid-template-columns:1fr}.dz-hero{padding:22px 16px 18px}.dz-top{justify-content:center;text-align:center}}
 </style>
 </head>
 <body>
@@ -194,6 +266,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <span id="save" class="pill ok hidden"><span class="dot"></span><span class="txt">محفوظ</span></span>
   <div class="sp"></div>
   <span id="meName" class="muted"></span>
+  <button class="btn ghost hidden" id="bDash">لوحة القيادة</button>
   <button class="btn ghost hidden" id="bHome">بدء اختبار</button>
   <button class="btn ghost hidden" id="bWritten">درجات الكتابي</button>
   <button class="btn ghost hidden" id="bWX">الاختبار الكتابي</button>
@@ -206,6 +279,52 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 </header>
 
 <main>
+  <!-- لوحة القيادة: حساب الإدارة العليا -->
+  <section id="vDash" class="hidden">
+    <div class="dz-hero">
+      <div class="dz-top">
+        <div class="dz-greet" id="dzGreet"></div>
+        <div class="dz-clock"><b id="dzClock">--:--</b><span>بتوقيت القاهرة</span></div>
+      </div>
+      <div class="dz-center">
+        <div class="dz-medal"><img src="logo.png" alt="شعار معهد الداني"></div>
+        <div class="dz-name" id="dzName"></div>
+        <div class="dz-dua">حفظها الله وبارك في علمها وعملها</div>
+        <div class="dz-title" id="dzTitle"></div>
+        <div class="dz-orn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.9L22 12l-7.1 3.1L12 22l-2.9-6.9L2 12l7.1-3.1z"/></svg></div>
+      </div>
+      <div class="dz-dates"><span><i>هجري</i><b id="dzHijri"></b></span><span><i>ميلادي</i><b id="dzGreg"></b></span></div>
+    </div>
+
+    <div class="dz-card dz-naf">
+      <h3><svg width="22" height="22" viewBox="0 0 24 24" fill="#c9a24a"><path d="M12 2l2.9 6.9L22 12l-7.1 3.1L12 22l-2.9-6.9L2 12l7.1-3.1z"/></svg>نفحات إيمانية<svg width="22" height="22" viewBox="0 0 24 24" fill="#c9a24a"><path d="M12 2l2.9 6.9L22 12l-7.1 3.1L12 22l-2.9-6.9L2 12l7.1-3.1z"/></svg></h3>
+      <div id="nafText"></div>
+      <div id="nafSrc"></div>
+      <div class="nav"><button type="button" id="nafPrev" aria-label="السابق">›</button><button type="button" id="nafNext" aria-label="التالي">‹</button></div>
+    </div>
+
+    <div class="dz-kpis" id="dzKpis"></div>
+
+    <div class="dz-two">
+      <div class="dz-card"><h3>التنبيهات<span class="sp"></span><button class="btn ghost" type="button" id="dzRefresh" style="min-height:36px;font-size:14px">تحديث</button></h3><div id="dzAlerts" class="muted">جارٍ التحميل…</div></div>
+      <div class="dz-card"><h3>المستجدات</h3><div id="dzUpdates" class="muted">جارٍ التحميل…</div></div>
+    </div>
+
+    <div class="dz-card"><h3>الوصول السريع</h3>
+      <div class="dz-quick">
+        <button class="dz-q" type="button" data-go="bHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg>بدء اختبار</button>
+        <button class="dz-q" type="button" data-go="bWX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>الاختبار الكتابي</button>
+        <button class="dz-q" type="button" data-go="bWritten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16V9M12 16V5M17 16v-4"/></svg>درجات الكتابي</button>
+        <button class="dz-q" type="button" data-go="bRecords"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 4.5a3 3 0 010 6M21 20c-.4-2.6-1.8-4.1-3.6-4.7"/></svg>سجلّ الطلاب</button>
+        <button class="dz-q" type="button" data-go="bReports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>التقارير والإحصائيات</button>
+        <button class="dz-q" type="button" data-go="bCerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><circle cx="12" cy="17" r="3"/><path d="M10.5 19.6L10 22l2-1 2 1-.5-2.4M7 8h10M8 11h8"/></svg>الشهادات</button>
+        <button class="dz-q" type="button" data-go="bAdmin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.3V16c0 1.4 2.2 3 5 3s5-1.6 5-3v-4.7"/></svg>الطلاب والدفعات</button>
+        <button class="dz-q" type="button" data-go="bSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>الحسابات والإعدادات</button>
+        <a class="dz-q" href="../" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6z"/><path d="M12 6v14.5"/></svg>دروس الدورة</a>
+        <button class="dz-q" type="button" id="dzPw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/><circle cx="12" cy="15" r="1.3"/></svg>تغيير كلمة المرور</button>
+      </div>
+    </div>
+  </section>
   <!-- غير مُعدّ -->
   <section id="vSetup" class="panel hidden">
     <h2>المنصة غير مربوطة بقاعدة البيانات بعد</h2>
@@ -535,6 +654,17 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
   <div class="row" style="margin-top:10px"><button class="btn solid big" type="submit">متابعة</button><button class="btn big" id="bFnOut" type="button">خروج</button></div></form>
 </div></div>
 
+<div class="modal hidden" id="mPw"><div class="box">
+  <h2>تغيير كلمة المرور</h2>
+  <p class="muted">كلمة المرور الجديدة 6 أحرف أو أرقام على الأقل، وتُحفظ مشفّرة ولا تُعرض بعد حفظها.</p>
+  <form id="fPw">
+    <label class="f" for="pw1">كلمة المرور الجديدة</label><input type="password" id="pw1" autocomplete="new-password" dir="ltr" required minlength="6">
+    <label class="f" for="pw2">أعيدي كتابتها</label><input type="password" id="pw2" autocomplete="new-password" dir="ltr" required minlength="6">
+    <div class="err-msg" id="pwErr"></div>
+    <div class="row" style="margin-top:8px"><button class="btn solid big" id="bPwSave">حفظ</button><button class="btn big" type="button" id="bPwCancel">إلغاء</button></div>
+  </form>
+</div></div>
+
 <div class="modal hidden" id="mJoin"><div class="box" style="text-align:center">
   <h2>🔔 بدأ اختبار الآن</h2>
   <p id="joinText" style="font-size:19px;line-height:1.8"></p>
@@ -682,7 +812,7 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=c7654fee"></script>
+<script src="api.js?v=0b1dfae4"></script>
 <script src="frame.js?v=bcddf42e"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -742,7 +872,7 @@ addEventListener("online", () => { if (failed.length) scheduleRetry(); });
 addEventListener("beforeunload", e => { if (pending || failed.length) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ───── التنقل بين الشاشات ───── */
-const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
+const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vDash", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 function show(v) {
   if (me && me.examOnly && !["vStart", "vLogin", "vNoAccess", "vSetup"].includes(v)) v = "vStart";   // حساب «الاختبار فقط»
   VIEWS.forEach(x => $(x).classList.toggle("hidden", x !== v));
@@ -753,8 +883,13 @@ function show(v) {
   $("bOut").classList.toggle("hidden", !me);
   $("bAdmin").classList.toggle("hidden", !(me && me.isAdmin));
   $("bSettings").classList.toggle("hidden", !(me && me.isAdmin));
+  const dir = isDirector();
+  $("bDash").classList.toggle("hidden", !dir);
+  document.body.classList.toggle("theme-dir", dir);
+  if (dir) dzFonts();
+  if (v !== "vDash") dzStop();
 }
-const VIEWS_ALL = ["vSetup", "vLogin", "vNoAccess", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
+const VIEWS_ALL = ["vSetup", "vLogin", "vNoAccess", "vDash", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 const curView = () => VIEWS_ALL.find(v => !$(v).classList.contains("hidden"));
 function permSummary(m) { if (!m) return ""; if (m.isAdmin) return "الحساب الرئيسي"; const t = [m.can.sessions && "إدارة الجلسات", m.slots.length && "يكتب في: " + slotsText(m.slots), m.can.certs && "الشهادات"].filter(Boolean); return t.length ? t.join("، ") : "عرض فقط"; }
 /* تغيّرت صلاحيات الحساب وهو مفتوح: يُعاد رسم ما يراه فورًا */
@@ -763,11 +898,13 @@ function applyPerms() {
   const v = curView();
   if (S && !$("vExam").classList.contains("hidden")) { applyExamPerms(); return; }
   if ((v === "vAdmin" || v === "vSettings") && !me.isAdmin) { show("vStart"); onPick(); return; }
+  if (v === "vDash" && !isDirector()) { show("vStart"); onPick(); return; }
+  if (v === "vDash") { show("vDash"); renderDash(); return; }
   show(v || "vStart");
   if (v === "vStart") onPick(); else if (v === "vWritten") renderWritten(); else if (v === "vRecords") renderRecords(); else if (v === "vCerts") renderCerts();
 }
 /* فحص الحساب كل بضع ثوانٍ: إن عُطّل يتوقف فورًا، وإن تغيّرت صلاحياته تسري مباشرة */
-const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.slots.join(","), m.can.certs, m.name, m.examOnly].join("|") : "-";
+const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.slots.join(","), m.can.certs, m.name, m.examOnly, m.ui, m.title].join("|") : "-";
 let checking = false;
 async function checkMe() {
   if (!me || !api || checking) return; checking = true;
@@ -817,6 +954,130 @@ $("bJoinGo").onclick = async () => { const id = joinFor; joinClose(); if (!id) r
 $("bJoinLater").onclick = joinClose;
 setInterval(joinPoll, 4000); document.addEventListener("visibilitychange", () => { if (!document.hidden) joinPoll(); });
 
+
+/* ───── لوحة القيادة لحساب الإدارة العليا (ui_style = director، يمنحه المالك من قاعدة البيانات) ───── */
+const isDirector = () => !!(me && me.isAdmin && me.ui === "director");
+let dzFontsOn = false;
+function dzFonts() { if (dzFontsOn) return; dzFontsOn = true; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&display=swap"; document.head.appendChild(l); }
+const CAIRO = "Africa/Cairo";   // توقيت مصر، ومعه التوقيت الصيفي والشتوي تلقائيًا
+function cairoHour() { return +new Intl.DateTimeFormat("en-GB", { timeZone: CAIRO, hour: "2-digit", hourCycle: "h23" }).format(new Date()); }
+function hijriText(d) {
+  for (const loc of ["ar-SA-u-ca-islamic-umalqura-nu-arab", "ar-u-ca-islamic-nu-arab"]) {
+    try { const t = new Intl.DateTimeFormat(loc, { timeZone: CAIRO, day: "numeric", month: "long", year: "numeric" }).format(d); if (/[٠-٩0-9]/.test(t)) return t.replace(/\s*هـ$/, "") + " هـ"; } catch (e) {}
+  }
+  return "";
+}
+const NAFAHAT = [
+  ["وَقُل رَّبِّ زِدْنِي عِلْمًا", "سورة طه: ١١٤"],
+  ["«خَيْرُكُمْ مَنْ تَعَلَّمَ القُرْآنَ وَعَلَّمَهُ»", "رواه البخاري"],
+  ["إِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ", "سورة التوبة: ١٢٠"],
+  ["جعل الله جهودكم في تعليم كتابه نورًا في صحائف أعمالكم", ""],
+  ["وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا", "سورة المزمل: ٤"],
+  ["«مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا، سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الجَنَّةِ»", "رواه مسلم"],
+  ["يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ", "سورة المجادلة: ١١"],
+  ["«اقْرَءُوا القُرْآنَ فَإِنَّهُ يَأْتِي يَوْمَ القِيَامَةِ شَفِيعًا لِأَصْحَابِهِ»", "رواه مسلم"],
+  ["نفع الله بكم، وجعل ما تبذلونه في خدمة القرآن ذخرًا لكم يوم تلقونه", ""],
+  ["قُلْ هَلْ يَسْتَوِي الَّذِينَ يَعْلَمُونَ وَالَّذِينَ لَا يَعْلَمُونَ", "سورة الزمر: ٩"],
+  ["«المَاهِرُ بِالقُرْآنِ مَعَ السَّفَرَةِ الكِرَامِ البَرَرَةِ»", "متفق عليه"],
+  ["وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ", "سورة القمر: ١٧"],
+  ["«إِذَا مَاتَ الإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلَّا مِنْ ثَلَاثَةٍ: إِلَّا مِنْ صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ»", "رواه مسلم"],
+  ["إِنَّا نَحْنُ نَزَّلْنَا الذِّكْرَ وَإِنَّا لَهُ لَحَافِظُونَ", "سورة الحجر: ٩"],
+  ["بارك الله في أوقاتكم، وجعل هذا المعهد منارةً لأهل القرآن", ""],
+  ["إِنَّمَا يَخْشَى اللَّهَ مِنْ عِبَادِهِ الْعُلَمَاءُ", "سورة فاطر: ٢٨"],
+  ["«إِنَّ لِلَّهِ أَهْلِينَ مِنَ النَّاسِ: هُمْ أَهْلُ القُرْآنِ، أَهْلُ اللَّهِ وَخَاصَّتُهُ»", "رواه ابن ماجه، وصححه الألباني"],
+  ["اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ", "سورة العلق: ١"],
+  ["وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ عَلَيْهِ تَوَكَّلْتُ وَإِلَيْهِ أُنِيبُ", "سورة هود: ٨٨"],
+  ["خدمة كتاب الله شرفٌ لا يعدله شرف، فهنيئًا لكم هذا المقام", ""]
+];
+const SUB_GREET = ["أهلًا وسهلًا بشيختنا المباركة، حفظكم الله ورعاكم", "طيّب الله أوقاتكم بذكره وطاعته"];
+let nafI = Math.floor(Math.random() * NAFAHAT.length), dzTick = null, dzNaf = null, dzData = null, dzSub = Math.floor(Math.random() * SUB_GREET.length);
+function dzShortName() { const n = (me.name || "").replace(/^(فضيلة|سماحة)\s+/, "").replace(/^الشيخة?\s+/, ""); return n.split(/\s+/)[0] || ""; }
+function dzClock() {
+  const d = new Date(), h = cairoHour(), nm = dzShortName();
+  $("dzClock").textContent = new Intl.DateTimeFormat("ar-EG", { timeZone: CAIRO, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }).format(d);
+  $("dzGreet").innerHTML = esc((h >= 4 && h < 12 ? "صباح الخير" : "مساء الخير") + "، شيختنا الفاضلة" + (nm ? " " + nm : "")) + "<small>" + esc(SUB_GREET[dzSub]) + "</small>";
+  $("dzHijri").textContent = hijriText(d);
+  $("dzGreg").textContent = new Intl.DateTimeFormat("ar-EG", { timeZone: CAIRO, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
+}
+function nafShow(step) {
+  nafI = (nafI + (step || 0) + NAFAHAT.length) % NAFAHAT.length;
+  const t = $("nafText"), src = $("nafSrc");
+  t.style.opacity = src.style.opacity = 0;
+  setTimeout(() => { const [a, b] = NAFAHAT[nafI]; t.textContent = a; src.textContent = b; t.style.opacity = src.style.opacity = 1; }, step == null ? 0 : 450);
+}
+function nafTimer() { clearInterval(dzNaf); dzNaf = setInterval(() => nafShow(1), 18000); }
+$("nafNext").onclick = () => { nafShow(1); nafTimer(); };
+$("nafPrev").onclick = () => { nafShow(-1); nafTimer(); };
+function dzStop() { clearInterval(dzTick); clearInterval(dzNaf); dzTick = dzNaf = null; }
+function dzAgo(iso) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (m < 1) return "الآن"; if (m < 60) return "منذ " + m + " د"; const h = Math.round(m / 60); if (h < 24) return "منذ " + h + " س";
+  return new Intl.DateTimeFormat("ar-EG", { timeZone: CAIRO, day: "numeric", month: "short" }).format(new Date(iso));
+}
+function dzGo(id) { const b = $(id); if (b) b.click(); }
+document.querySelectorAll("#vDash [data-go]").forEach(b => b.onclick = () => dzGo(b.dataset.go));
+$("dzRefresh").onclick = () => renderDash();
+$("bDash").onclick = () => { show("vDash"); renderDash(); };
+async function renderDash() {
+  if (!isDirector()) return;
+  $("dzName").textContent = me.name || "";
+  $("dzTitle").textContent = me.title || "";
+  dzClock(); clearInterval(dzTick); dzTick = setInterval(dzClock, 1000);
+  if (dzData == null) nafShow(); nafTimer();
+  try { await loadBasics(); } catch (e) { $("dzAlerts").textContent = "تعذّر تحميل البيانات: " + e.message; return; }
+  const safe = p => p.catch(() => []);
+  const [sess, certs, live, pres, wx, acts] = await Promise.all([safe(api.listSessions({})), safe(api.listAllCertificates()), safe(api.listLiveSessions()),
+    safe(api.listPresence()), safe(api.listWrittenExams()), safe(api.listRecentActivity(10))]);
+  const subs = (await Promise.all(wx.slice(0, 12).map(e => safe(api.listWrittenSubs(e.id)).then(L => L.map(x => Object.assign({ _exam: e.title }, x)))))).flat();
+  dzData = { sess, certs };
+  const act = allStudents.filter(x => x.active !== false), cohorts = new Set(act.map(x => x.cohort || "")).size;
+  const open = sess.filter(x => x.status === "open"), graded = sess.filter(x => x.status === "graded");
+  const pctOf = x => { const mx = (+x.written_max) + (+x.oral_max); return mx ? ((+x.written) + (+x.oral)) / mx * 100 : null; };
+  const pcts = graded.map(pctOf).filter(v => v != null), avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length * 10) / 10 : null;
+  const certSess = new Set(certs.map(c => c.session_id).filter(Boolean)), noCert = graded.filter(x => !certSess.has(x.id));
+  const online = new Set(pres.filter(p => !p.ended_at && Date.now() - new Date(p.last_seen) < 120000).map(p => p.user_id));
+  const accts = accounts.filter(a => a.active !== false);
+  const waitSubs = subs.filter(x => x.status !== "approved"), openWx = wx.filter(e => e.is_open);
+  const kpi = (l, v, sub, go) => '<button class="dz-kpi" type="button" data-go="' + go + '"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(sub) + "</div></button>";
+  $("dzKpis").innerHTML =
+    kpi("الطلاب", act.length, cohorts + (cohorts === 1 ? " دفعة" : " دفعات"), "bAdmin") +
+    kpi("اختبارات جارية", open.length, live.length ? live.length + " مباشر الآن" : "لا اختبار مباشر الآن", "bRecords") +
+    kpi("نتائج معتمدة", graded.length, avg == null ? "—" : "متوسط النتائج " + avg + "٪", "bReports") +
+    kpi("الشهادات الصادرة", certs.length, noCert.length ? noCert.length + " بانتظار الإصدار" : "لا شيء بانتظار الإصدار", "bCerts") +
+    kpi("الاختبار الكتابي", wx.length, openWx.length + " مفتوح • " + waitSubs.length + " بانتظار التصحيح", "bWX") +
+    kpi("حسابات المنصة", accts.length, online.size + " متصل الآن", "bSettings");
+  document.querySelectorAll("#dzKpis [data-go]").forEach(b => b.onclick = () => dzGo(b.dataset.go));
+  // التنبيهات
+  const al = [];
+  live.forEach(x => al.push(['live', "●", "اختبار مباشر الآن: <b>" + esc(stName(x.student_id)) + "</b> — المختبِر " + esc(accName(testerOf(x)) || "—"), "متابعة", () => openSession(x.id)]));
+  if (waitSubs.length) al.push(['warn', "✎", "<b>" + waitSubs.length + "</b> إجابة كتابية بانتظار التصحيح والاعتماد", "فتح", () => dzGo("bWX")]);
+  if (noCert.length) al.push(['warn', "★", "<b>" + noCert.length + "</b> نتيجة معتمدة بانتظار إصدار الشهادة", "فتح", () => dzGo("bCerts")]);
+  const stale = open.filter(x => !(x.display && x.display.live) && Date.now() - new Date(x.started_at) > 86400000);
+  if (stale.length) al.push(['', "!", "<b>" + stale.length + "</b> اختبار بدأ ولم يكتمل منذ أكثر من يوم", "سجلّ الطلاب", () => dzGo("bRecords")]);
+  const waiting = act.filter(st => !sess.some(x => x.student_id === st.id) && st.cohort !== "تجريبي");
+  if (waiting.length) al.push(['', "…", "<b>" + waiting.length + "</b> طالب لم يبدأ اختباره الشفهي بعد", "بدء اختبار", () => dzGo("bHome")]);
+  if (!al.length) al.push(['ok', "✓", "لا تنبيهات الآن، والحمد لله كل شيء على ما يرام", "", null]);
+  $("dzAlerts").className = ""; $("dzAlerts").innerHTML = "";
+  al.forEach(([k, ic, txt, bl, fn]) => { const d = document.createElement("div"); d.className = "dz-al" + (k ? " k-" + k : ""); d.innerHTML = '<span class="ic">' + ic + '</span><div class="grow">' + txt + "</div>";
+    if (fn) { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = bl; b.onclick = fn; d.appendChild(b); } $("dzAlerts").appendChild(d); });
+  // المستجدات
+  $("dzUpdates").className = "";
+  $("dzUpdates").innerHTML = acts.length ? acts.map(a => '<div class="dz-up"><span class="t">' + esc(dzAgo(a.at)) + "</span><div><b>" + esc(accName(a.user_id) || "—") + "</b>: " + esc(actText(a)) + "</div></div>").join("")
+    : '<p class="muted">لا نشاط مسجّل بعد.</p>';
+}
+// تغيير كلمة المرور للحساب نفسه
+$("dzPw").onclick = () => { $("fPw").reset(); $("pwErr").textContent = ""; $("mPw").classList.remove("hidden"); $("pw1").focus(); };
+$("bPwCancel").onclick = () => $("mPw").classList.add("hidden");
+$("fPw").addEventListener("submit", async e => {
+  e.preventDefault(); const a = $("pw1").value, b = $("pw2").value;
+  if (a.length < 6) { $("pwErr").textContent = "كلمة المرور 6 أحرف أو أرقام على الأقل"; return; }
+  if (a !== b) { $("pwErr").textContent = "الكلمتان غير متطابقتين"; return; }
+  $("bPwSave").disabled = true;
+  try { await api.setPassword(me.id, a); $("fPw").reset(); $("mPw").classList.add("hidden"); alert("حُفظت كلمة المرور الجديدة. استعمليها في الدخول القادم."); }
+  catch (err) { $("pwErr").textContent = err.message; }
+  $("bPwSave").disabled = false;
+});
+
 async function boot() {
   if (window.ExamApi.mock) { $("mockBanner").classList.remove("hidden"); $("demoLogin").classList.remove("hidden"); }
   try { api = window.ExamApi.create(); } catch (e) { show("vSetup"); $("vSetup").querySelector("p").textContent = e.message; return; }
@@ -833,6 +1094,7 @@ async function afterLogin() {
   await askFullName();
   await loadBasics();
   const last = (() => { try { return JSON.parse(localStorage.getItem("exam-last") || "null"); } catch (e) { return null; } })();
+  if (isDirector()) { if (last) { $("sStudent").value = last.s || ""; $("sRiwaya").value = last.r || ""; } show("vDash"); renderDash(); return; }
   show("vStart");
   if (last) { $("sStudent").value = last.s || ""; $("sRiwaya").value = last.r || ""; onPick(); }
 }
