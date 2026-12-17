@@ -19,6 +19,8 @@ button{cursor:pointer;touch-action:manipulation}
 .hidden{display:none !important}
 header.bar{display:flex;align-items:center;gap:12px;padding:8px 16px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;flex-wrap:wrap}
 header.bar img{width:42px;height:42px}
+#bBack{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:2px solid var(--line)}
+body.theme-dir #bBack{border-color:var(--gold-l)}
 header.bar .t{font-weight:700;font-size:17px}
 header.bar .sp{flex:1}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
@@ -261,6 +263,7 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
 <div id="mockBanner" class="mock-banner hidden">وضع تجريبي محلي للفحص فقط — البيانات لا تُحفظ على الخادم</div>
 
 <header class="bar" id="hdr">
+  <button class="btn ghost hidden" id="bBack" type="button" aria-label="رجوع خطوة" title="رجوع خطوة"><span style="font-size:22px;line-height:1">→</span> رجوع</button>
   <img src="logo.png" alt="">
   <div class="t">اختبار حلقة التهجي</div>
   <span id="save" class="pill ok hidden"><span class="dot"></span><span class="txt">محفوظ</span></span>
@@ -873,8 +876,24 @@ addEventListener("beforeunload", e => { if (pending || failed.length) { e.preven
 
 /* ───── التنقل بين الشاشات ───── */
 const VIEWS = ["vSetup", "vLogin", "vNoAccess", "vDash", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
+/* سهم الرجوع: يتذكر الشاشات التي مرّ بها الحساب ويعود خطوة في كل ضغطة */
+const NAV_BTN = { vDash: "bDash", vStart: "bHome", vWritten: "bWritten", vWX: "bWX", vRecords: "bRecords", vReports: "bReports", vCerts: "bCerts", vAdmin: "bAdmin", vSettings: "bSettings" };
+let navStack = [], navCur = null, navBack = false;
+function navSub(v) { if (navCur === v && !navBack && navStack[navStack.length - 1] !== v) { navStack.push(v); navStack = navStack.slice(-40); navBtn(); } }   // خطوة داخل الشاشة نفسها (مثل فتح اختبار كتابي)
+function navBtn() { $("bBack").classList.toggle("hidden", !(me && me.isExaminer && navStack.length)); }
+$("bBack").onclick = () => {
+  while (navStack.length) {
+    const v = navStack.pop(), b = NAV_BTN[v] && $(NAV_BTN[v]);
+    if (!b || (b.classList.contains("hidden") && v !== navCur)) continue;   // شاشة لم تعد متاحة لهذا الحساب
+    navBack = true; try { b.click(); } finally { navBack = false; }
+    break;
+  }
+  navBtn();
+};
 function show(v) {
   if (me && me.examOnly && !["vStart", "vLogin", "vNoAccess", "vSetup"].includes(v)) v = "vStart";   // حساب «الاختبار فقط»
+  if (NAV_BTN[v]) { if (navCur && navCur !== v && !navBack) { navStack.push(navCur); navStack = navStack.slice(-40); } navCur = v; }
+  else { navStack = []; navCur = null; }
   VIEWS.forEach(x => $(x).classList.toggle("hidden", x !== v));
   $("vExam").classList.add("hidden");
   const inApp = me && me.isExaminer;
@@ -888,6 +907,7 @@ function show(v) {
   document.body.classList.toggle("theme-dir", dir);
   if (dir) dzFonts();
   if (v !== "vDash") dzStop();
+  navBtn();
 }
 const VIEWS_ALL = ["vSetup", "vLogin", "vNoAccess", "vDash", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 const curView = () => VIEWS_ALL.find(v => !$(v).classList.contains("hidden"));
@@ -2235,6 +2255,7 @@ async function wxShowList() {
 }
 /* محرّر الأسئلة */
 function wxEditor(e) {
+  navSub("vWX");
   wxDraft = JSON.parse(JSON.stringify(e || { title: "", cohort: "", questions: [] }));
   $("wxEditTitle").textContent = e && e.id ? "تعديل: " + e.title : "اختبار كتابي جديد";
   $("wxTitle").value = wxDraft.title; const cos = [...new Set(allStudents.map(s => s.cohort || ""))].filter(Boolean);
@@ -2304,6 +2325,7 @@ $("bWxSave").onclick = async () => {
 };
 /* صفحة الاختبار: الرابط والتسليمات */
 async function wxOpen(id) {
+  navSub("vWX");
   wxAll = await api.listWrittenExams(); wxCur = wxAll.find(e => e.id === id); if (!wxCur) return wxShowList();
   wxPanels("wxView"); $("wxvTitle").textContent = wxCur.title;
   $("wxvMeta").textContent = (wxCur.cohort || "كل الدفعات") + " • " + wxCur.questions.length + " سؤالًا • الدرجة الكاملة " + fmtN(wxTotal(wxCur.questions));
