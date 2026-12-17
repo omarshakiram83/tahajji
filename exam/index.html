@@ -1094,7 +1094,19 @@ function curLessonN() { const p = PAGES.find(x => x.file === curPage); return p 
 function gradesFor(n) { const o = {}; gradesNow.filter(g => +g.lesson === +n).forEach(g => o[g.slot] = +g.score); return o; }
 function byFor(n) { const o = {}; gradesNow.filter(g => +g.lesson === +n).forEach(g => o[g.slot] = g.by_user); return o; }
 const nameFor = n => { const o = {}; gradesNow.filter(g => +g.lesson === +n && g.by_name).forEach(g => o[g.slot] = g.by_name); return o; };
-const slotLabel = (s, k, n) => { const nm = n != null && s === S ? nameFor(n)[k] : null; if (nm) return nm; const o = slotOwner(s, k); if (o) return accName(o) || "—"; const by = n != null && s === S ? byFor(n)[k] : null; return by ? accName(by) || "—" : "مفتوحة"; };
+/* الاسم الكامل لمن دخل الحساب الآن (للحساب الرئيسي، من «من في المنصة الآن») */
+let liveNames = {}, liveAt = 0;
+async function refreshLiveNames() {
+  if (!me || !me.isAdmin || Date.now() - liveAt < 10000) return; liveAt = Date.now();
+  try { const ps = await api.listPresence(); const o = {}; ps.filter(p => p.full_name && !p.ended_at && Date.now() - Date.parse(p.last_seen) < 70000).forEach(p => { if (!o[p.user_id]) o[p.user_id] = p.full_name; }); liveNames = o; } catch (e) {}
+}
+const personOf = id => !id ? "" : id === (me && me.id) && fullName ? fullName : liveNames[id] || "";
+const slotLabel = (s, k, n) => {
+  const nm = n != null && s === S ? nameFor(n)[k] : null; if (nm) return nm;          // من كتب الدرجة (الاسم الكامل المحفوظ معها)
+  const o = slotOwner(s, k); if (o) { const pn = personOf(o); return pn || accName(o) || "—"; }
+  const by = n != null && s === S ? byFor(n)[k] : null; if (by) return personOf(by) || accName(by) || "—";
+  return mySlots().includes(k) && fullName && !isRunner() ? fullName + " (أنت)" : "مفتوحة";
+};
 const inExam = n => !!S && window.ExamApi.includedLessons(S, (settings && settings.lesson_max) || {}).includes(+n);
 const setMsg = (cls, t) => { $("lgMsg").className = cls; $("lgMsg").textContent = t; };
 /* الدرس الذي له أكثر من صفحة (مثل الدرس الثالث) له درجة واحدة، تُكتب في آخر صفحة منه فقط */
@@ -1164,6 +1176,7 @@ $("bSaveGrade").onclick = saveMyGrade;
 /* متابعة الجلسة من كل الأجهزة: درجات الأعضاء، والأدوار، وموضع المختبِر */
 let polling = false;
 async function pollExam() {
+  refreshLiveNames();
   if (!S || polling || $("vExam").classList.contains("hidden")) return;
   polling = true; const sid = S.id;
   try {
