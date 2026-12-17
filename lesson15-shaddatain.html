@@ -143,14 +143,17 @@ body.inplace #ttl{color:#d8232a; opacity:1; font-size:clamp(16px, min(5.6vh, 5.4
 #lesson{display:none}
 #logo{display:none}
 body.inplace{--logo:clamp(30px, min(8.5vh, 7vw), 100px)}
-body.inplace #logo{display:block; position:absolute; right:2.2vw; top:50%; transform:translateY(-50%); height:var(--logo); width:var(--logo); cursor:default}
-body.inplace #lesson{display:block; position:absolute; right:calc(2.2vw + var(--logo) + .8vw); top:50%; transform:translateY(-50%);
+body.inplace #logo{display:block; position:absolute; right:.5vw; top:50%; transform:translateY(-50%); height:var(--logo); width:var(--logo); cursor:default}
+body.inplace #lesson{display:block; position:absolute; right:calc(.5vw + var(--logo) + .7vw); top:50%; transform:translateY(-50%);
   color:var(--bk-green); font-size:clamp(16px, min(5.6vh, 5.4vw), 72px); line-height:1.25; white-space:nowrap}
 body.inplace #top{height:auto; min-height:7vh; padding:.8vh 4vw; gap:3vw; align-items:center}
 body.inplace #ttl{flex:1; line-height:1.25; text-align:center; padding-inline:max(5.5vw,3.2em)}
 body.inplace #side{position:absolute; left:2.2vw; top:50%; transform:translateY(-50%)}
 #ttl .sub{font-size:.78em; display:block; white-space:nowrap}
 #ttl .main{white-space:nowrap}
+/* عنوان غليظ واضح: اسم الدرس والعنوان بخط أعرض */
+body.inplace #ttl, body.inplace #lesson{-webkit-text-stroke:.028em currentColor; paint-order:stroke fill}
+@media (max-aspect-ratio:1/1){ body.inplace #lesson{font-size:clamp(18px, min(6.6vw, 5.2vh), 80px) !important} }
 /* العنوان كاملًا: السطر الثاني يُقاس بعرض كلماته، وعلى الشاشة الطولية يلتف بدل أن يخرج من الصفحة */
 body.inplace #ttl .sub{display:table; margin-inline:auto}
 @media (max-aspect-ratio:1/1){ body.inplace #ttl{min-width:0; max-width:100%} body.inplace #ttl .main, body.inplace #ttl .sub{white-space:normal} }
@@ -574,11 +577,11 @@ function fitCards(){
           ttl.style.paddingRight = Rr + 'px'; ttl.style.paddingLeft = L2 + 'px'; return wide() <= ttl.clientWidth - Rr - L2; };
         // حجم واحد في كل الدروس: يُحسب بأطول اسم درس وأطول عنوان في الدورة (مكتوبة مؤقتًا في مكانها)، ثم يُعاد نص هذا الدرس
         const mn = ttl.querySelector('.main'), sb = ttl.querySelector('.sub'), keep = [ls.textContent, mn && mn.textContent, sb ? sb.textContent : null];
-        const sdOn = getComputedStyle(sd).display !== 'none' && sd.offsetWidth, Lr = sdOn ? Math.max(L2, 0.25 * top.clientWidth) : L2;
+        const sdOn = getComputedStyle(sd).display !== 'none' && sd.offsetWidth, Lr = sdOn ? Math.max(L2, 0.205 * top.clientWidth) : L2;
         ls.textContent = 'الدرس السادس عشر'; if (mn) mn.textContent = 'تطبيقات على الشدة والسكون مع المد';
         let tmpSub = null; if (sb) sb.textContent = 'الألف الصغيرة ، الواو الصغيرة ، والياء الصغيرة'; else { tmpSub = document.createElement('span'); tmpSub.className = 'sub'; tmpSub.textContent = 'الألف الصغيرة ، الواو الصغيرة ، والياء الصغيرة'; ttl.append(tmpSub); }
         const fitRef = v => { ls.style.fontSize = v + 'px'; ttl.style.fontSize = v + 'px'; const Rr = ls.offsetWidth + lgW + gapPx; return wide() <= ttl.clientWidth - Rr - Lr; };
-        let v = lsBase; while (!fitRef(v) && v > 12) v *= 0.97;
+        let v = Math.max(lsBase, Math.min(innerHeight * 0.085, innerWidth * 0.062, 96)); while (!fitRef(v) && v > 12) v *= 0.97;   // أكبر ما يتسع
         ls.textContent = keep[0]; if (mn) mn.textContent = keep[1]; if (sb) sb.textContent = keep[2]; if (tmpSub) tmpSub.remove();
         while (!fitAt(v) && v > 12) v *= 0.97;
       }
