@@ -257,6 +257,83 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
 .dz-q:hover{background:var(--emer);color:var(--gold-l);border-color:var(--emer)}
 .dz-q svg{width:34px;height:34px}
 @media (max-width:820px){.dz-two{grid-template-columns:1fr}.dz-hero{padding:22px 16px 18px}.dz-top{justify-content:center;text-align:center}}
+
+/* ───── لوحة الإعدادات الإدارية (الإدارة) ───── */
+#vAdmin{--em:#0d4a3a;--em2:#0f6b52;--gd:#c9a24a;--gdl:#e9cf8c;--iv:#fdf9ef;--ln:#e4d6b0}
+#vAdmin .ai{width:18px;height:18px;flex:0 0 auto;vertical-align:-3px}
+.adm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 2px 10px}
+.adm-head h2{margin:0;font-family:'Amiri',serif;font-size:28px;color:var(--em)}
+.adm-head p{margin:2px 0 0}
+.adm-tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:6px;background:var(--iv);border:1px solid var(--ln);border-radius:16px;scrollbar-width:none;box-shadow:0 4px 14px rgba(13,74,58,.06)}
+.adm-tabs::-webkit-scrollbar{display:none}
+.adm-tabs button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:6px 14px;border:0;border-radius:12px;background:transparent;color:var(--em);font:inherit;font-weight:600;font-size:15px;cursor:pointer;transition:background .2s,color .2s}
+.adm-tabs button:hover{background:#f3ead2}
+.adm-tabs button.on{background:var(--em);color:var(--gdl);box-shadow:inset 0 -3px 0 var(--gd)}
+.adm-tabs button .dot{width:7px;height:7px;border-radius:50%;background:#d97706;display:none}
+.adm-tabs button.dirty .dot{display:inline-block}
+.adm-pane{display:none;margin-top:12px;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:16px}
+.adm-pane.on{display:block;animation:admIn .28s ease}
+@keyframes admIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#vAdmin input[type=text],#vAdmin input[type=number],#vAdmin input[type=search],#vAdmin select{min-height:40px;padding:6px 10px;font-size:15px;border-radius:10px}
+#vAdmin label.f{font-size:13px;margin:6px 0 3px}
+#vAdmin .btn{min-height:40px;padding:6px 14px;display:inline-flex;align-items:center;gap:6px}
+.adm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.adm-bar select{max-width:240px}
+.adm-search{position:relative;flex:1 1 220px;max-width:360px}
+.adm-search .ai{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#8a7a50}
+.adm-search input{width:100%;padding-right:36px !important}
+.adm-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.adm-inline input{flex:1 1 220px;max-width:420px}
+.adm-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.adm-chips button{border:1px solid var(--ln);background:var(--iv);color:var(--em);border-radius:999px;padding:4px 12px;min-height:34px;font:inherit;font-size:14px;cursor:pointer}
+.adm-chips button b{color:var(--em2)}
+.adm-chips button.on{background:var(--em);color:#fff;border-color:var(--em)}
+.adm-chips button.on b{color:var(--gdl)}
+.adm-tablewrap{overflow-x:auto;border:1px solid var(--ln);border-radius:14px}
+.adm-t{width:100%;border-collapse:collapse;font-size:15px}
+.adm-t tr.item{display:table-row;border:0;border-radius:0;padding:0;background:none}
+.adm-t th{background:#f7f0de;color:#6b5a2e;font-weight:700;text-align:right;padding:9px 12px;font-size:14px;border-bottom:1px solid var(--ln);white-space:nowrap}
+.adm-t td{padding:6px 12px;border-bottom:1px solid #f1ead6;vertical-align:middle}
+.adm-t tbody tr:last-child td{border-bottom:0}
+.adm-t tbody tr:hover td{background:#fdfaf1}
+.adm-t .n{width:56px;text-align:center;color:#8a7a50;font-variant-numeric:tabular-nums}
+.adm-t td.n{font-weight:700}
+.adm-t .act{width:1%;white-space:nowrap;text-align:left}
+.adm-t td input{width:100%;min-width:120px}
+.adm-t tr.off td{opacity:.55}
+.adm-t .tag{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;background:#f3ead2;color:#6b5a2e;margin-inline-start:6px}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;border:1px solid var(--ln);background:#fff;color:var(--em);cursor:pointer;margin-inline-start:4px}
+.ib:hover{background:var(--em);color:#fff;border-color:var(--em)}
+.ib.del{color:#b42318}.ib.del:hover{background:#b42318;color:#fff;border-color:#b42318}
+.ib.okb{color:#fff;background:var(--em2);border-color:var(--em2)}
+.adm-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:10px}
+.adm-card{border:1px solid var(--ln);border-top:4px solid var(--gd);border-radius:16px;padding:14px;background:var(--iv)}
+.adm-card .l{font-weight:700;color:#6b5a2e;font-size:14px}
+.adm-card .v{font-size:34px;font-weight:700;color:var(--em);line-height:1.4}
+.adm-card input{font-size:26px !important;font-weight:700;color:var(--em);max-width:160px;text-align:center;margin:4px 0}
+.adm-card .s{color:var(--muted);font-size:13px}
+.adm-card.tot{background:var(--em);border-color:var(--em);border-top-color:var(--gd)}
+.adm-card.tot .l,.adm-card.tot .s{color:var(--gdl)}.adm-card.tot .v{color:#fff}
+.adm-sum{margin-inline-start:auto;background:var(--em);color:#fff;border-radius:12px;padding:8px 16px;font-weight:600}
+.adm-sum b{color:var(--gdl);font-size:20px}
+#aLessons input{max-width:120px;text-align:center;font-weight:700}
+.adm-save{display:flex;align-items:center;gap:10px;margin-top:12px}
+.adm-cert{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.adm-cert fieldset{border:1px solid var(--ln);border-radius:14px;padding:8px 14px 12px;margin:0 0 12px;background:var(--iv)}
+.adm-cert legend{font-weight:700;color:var(--em);padding:0 6px;font-size:15px}
+.adm-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.adm-g2 input{width:100%}
+.adm-pv{position:sticky;top:64px;border:1px solid var(--ln);border-radius:14px;padding:10px;background:#fbf7ea}
+.adm-pvh{font-weight:700;color:var(--em);margin-bottom:8px}
+.adm-pv canvas{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);background:#fff}
+.gbadge{display:inline-block;min-width:84px;text-align:center;border-radius:999px;padding:4px 12px;font-weight:700;color:#fff}
+#cGrades input{max-width:110px;text-align:center;font-weight:700}
+#cGrades input.bad{border-color:#b42318;background:#fff4f2}
+.adm-toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:var(--em,#0d4a3a);color:#fff;border:1px solid #c9a24a;border-radius:14px;padding:10px 20px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:200;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.adm-toast.on{opacity:1;transform:translate(-50%,0)}
+.adm-toast.err{background:#b42318}
+@media (max-width:900px){.adm-cert{grid-template-columns:1fr}.adm-pv{position:static;order:-1}}
+@media (max-width:640px){.adm-bar select{max-width:none;flex:1 1 140px}.adm-t .n{width:34px}.adm-cards{grid-template-columns:1fr}.adm-g2{grid-template-columns:1fr}.adm-tabs button span{font-size:14px}.adm-pane{padding:12px}.adm-sum{margin-inline-start:0}.adm-t td,.adm-t th{padding:6px 8px}}
 </style>
 </head>
 <body>
@@ -523,73 +600,106 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
 
   <!-- الإدارة -->
   <section id="vAdmin" class="hidden">
-    <div class="panel">
-      <h2>الطلاب</h2>
-      <form id="fStudent">
-        <label class="f" for="aStudent">أسماء الطلاب الجدد — اسم في كل سطر (يمكن لصق القائمة كلها)</label>
-        <textarea id="aStudent" rows="5" required></textarea>
-        <div class="row">
-          <div><label class="f" for="aCohort">الدفعة</label><input type="text" id="aCohort" value="الدفعة الأولى" list="cohortList"><datalist id="cohortList"></datalist></div>
-          <button class="btn solid">إضافة الأسماء</button>
+    <div class="adm-head">
+      <div><h2>لوحة الإعدادات الإدارية</h2><p class="muted">الطلاب، والروايات، والدرجات، والشهادات، والتقديرات. اختر القسم من الشريط.</p></div>
+    </div>
+    <nav class="adm-tabs" id="admTabs" role="tablist">
+      <button type="button" role="tab" data-p="st"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 4.5a3 3 0 010 6M21 20c-.4-2.6-1.8-4.1-3.6-4.7"/></svg><span>الطلاب والدفعات</span></button>
+      <button type="button" role="tab" data-p="rw"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6z"/><path d="M12 6v14.5"/></svg><span>الروايات</span></button>
+      <button type="button" role="tab" data-p="mx"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>الاختبارات والدرجات</span></button>
+      <button type="button" role="tab" data-p="ls"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1"/></svg><span>توزيع درجات الدروس</span></button>
+      <button type="button" role="tab" data-p="ce"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><circle cx="12" cy="17" r="3"/><path d="M10.5 19.6L10 22l2-1 2 1-.5-2.4M7 8h10M8 11h8"/></svg><span>الشهادات</span></button>
+      <button type="button" role="tab" data-p="gr"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5L7 22l5-2.5 5 2.5-1.5-8.5"/><path d="M12 6.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z"/></svg><span>ضوابط التقديرات</span></button>
+    </nav>
+
+    <!-- ١. الطلاب والدفعات -->
+    <div class="adm-pane" data-pane="st">
+      <div class="adm-bar">
+        <div class="adm-search"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" id="stSearch" placeholder="ابحث عن اسم الطالب" aria-label="ابحث عن اسم الطالب"></div>
+        <select id="stCohort" aria-label="تصفية بحسب الدفعة"></select>
+        <button class="btn solid" type="button" id="bStAdd"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إضافة طلاب</button>
+      </div>
+      <div class="adm-chips" id="stChips"></div>
+      <div class="adm-tablewrap"><table class="adm-t" id="stTable"><thead><tr><th class="n">#</th><th>اسم الطالب</th><th>الدفعة</th><th class="act">إجراءات</th></tr></thead><tbody id="aStudents"></tbody></table></div>
+      <p class="muted" id="stEmpty"></p>
+    </div>
+
+    <!-- ٢. الروايات -->
+    <div class="adm-pane" data-pane="rw">
+      <form class="adm-inline" id="fRiwaya"><input type="text" id="aRiwaya" required placeholder="رواية جديدة، مثل: حفص عن عاصم" aria-label="رواية جديدة"><button class="btn solid"><svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إضافة</button></form>
+      <div class="adm-tablewrap"><table class="adm-t"><thead><tr><th class="n">#</th><th>الرواية</th><th>الاختبارات</th><th class="act">إجراءات</th></tr></thead><tbody id="aRiwayat"></tbody></table></div>
+      <p class="muted">تعديل اسم الرواية لا يمسّ اختباراتها: كل اختبار مرتبط بالرواية نفسها لا باسمها. والرواية المستعملة في اختبارات لا تُحذف.</p>
+    </div>
+
+    <!-- ٣. الاختبارات والدرجات -->
+    <div class="adm-pane" data-pane="mx">
+      <form id="fMax">
+        <div class="adm-cards">
+          <div class="adm-card"><div class="l">الدرجة الكاملة للكتابي</div><input type="number" id="aWmax" min="1" step="any" inputmode="decimal" required aria-label="الدرجة الكاملة للكتابي"><div class="s">تكتبها أنت</div></div>
+          <div class="adm-card ro"><div class="l">الدرجة الكاملة للشفاهي</div><div class="v" id="mxOral">—</div><div class="s">مجموع درجات الدروس السبعة عشر</div></div>
+          <div class="adm-card tot"><div class="l">الدرجة الكلية</div><div class="v" id="mxTotal">—</div><div class="s">الكتابي + الشفاهي</div></div>
         </div>
+        <p class="muted">الشفاهي = مجموع معدّلات الدروس الداخلة في الاختبار، ودرجته الكاملة مجموع الدرجات الكاملة لتلك الدروس. فإن لم يشمل الاختبار كل الدروس قلّت درجته الكاملة بقدرها.</p>
+        <div class="adm-save"><button class="btn solid">حفظ</button><span class="muted" id="aMaxMsg"></span></div>
       </form>
-      <div class="list" id="aStudents" style="margin-top:14px"></div>
     </div>
-    <div class="panel">
-      <h2>الروايات</h2>
-      <form class="row" id="fRiwaya"><div><label class="f" for="aRiwaya">رواية جديدة (مثل: حفص عن عاصم)</label><input type="text" id="aRiwaya" required></div><button class="btn solid">إضافة</button></form>
-      <div class="list" id="aRiwayat" style="margin-top:14px"></div>
-    </div>
-    <div class="panel">
-      <h2>الدرجة الكاملة لكل قسم</h2>
-      <form class="row" id="fMax">
-        <div><label class="f" for="aWmax">الكتابي من</label><input type="number" id="aWmax" min="1" step="any" inputmode="decimal" required></div>
-        <button class="btn solid">حفظ</button>
-      </form>
-      <p class="muted">الشفاهي يُحسب تلقائيًا: مجموع معدّلات الدروس الداخلة في الاختبار، ودرجته الكاملة مجموع الدرجات الكاملة لتلك الدروس.</p>
-      <div class="muted" id="aMaxMsg"></div>
-    </div>
-    <div class="panel">
-      <h2>درجة كل درس</h2>
-      <p class="muted">يكتب المختبِر وعضوا اللجنة درجة كل درس من هذا العدد. معدّل الدرس = مجموع الدرجات الثلاث ÷ 3، والشفاهي = مجموع معدّلات الدروس.</p>
+
+    <!-- ٤. توزيع درجات الدروس -->
+    <div class="adm-pane" data-pane="ls">
       <form id="fLessons">
-        <div class="row"><div><label class="f" for="aAll">لجعل الدروس كلها متساوية: كل درس من</label><input type="text" id="aAll" inputmode="decimal"></div><button type="button" class="btn" id="bAll">تطبيق على الكل</button></div>
-        <div class="list" id="aLessons" style="margin-top:12px"></div>
-        <div style="margin-top:12px"><button class="btn solid">حفظ درجات الدروس</button> <span class="muted" id="aLMsg"></span></div>
+        <div class="adm-bar">
+          <div class="adm-inline"><label for="aAll" class="muted">درجة موحّدة لكل الدروس</label><input type="text" id="aAll" inputmode="decimal" style="max-width:110px;text-align:center"><button type="button" class="btn" id="bAll">تطبيق على الكل</button></div>
+          <div class="adm-sum">مجموع درجات الدروس: <b id="lsSum">0</b></div>
+        </div>
+        <div class="adm-tablewrap"><table class="adm-t"><thead><tr><th class="n">رقم الدرس</th><th>عنوان الدرس</th><th style="width:150px">الدرجة الكاملة</th></tr></thead><tbody id="aLessons"></tbody></table></div>
+        <p class="muted">يكتب المختبِر وعضوا اللجنة درجة كل درس من هذا العدد. معدّل الدرس = مجموع الدرجات الثلاث ÷ 3.</p>
+        <div class="adm-save"><button class="btn solid">حفظ درجات الدروس</button><span class="muted" id="aLMsg"></span></div>
       </form>
     </div>
-    <div class="panel">
-      <h2>بيانات الشهادة الثابتة</h2>
-      <form id="fCert">
-        <div class="row">
-          <div><label class="f" for="cInst">اسم الجهة</label><input type="text" id="cInst"></div>
-          <div><label class="f" for="cSup">سطر الإشراف</label><input type="text" id="cSup"></div>
+
+    <!-- ٥. الشهادات -->
+    <div class="adm-pane" data-pane="ce">
+      <form id="fCert" class="adm-cert">
+        <div class="adm-cf">
+          <fieldset><legend>بيانات المعهد والدورة</legend>
+            <div class="adm-g2">
+              <div><label class="f" for="cInst">اسم الجهة</label><input type="text" id="cInst"></div>
+              <div><label class="f" for="cSup">سطر الإشراف</label><input type="text" id="cSup"></div>
+              <div><label class="f" for="cDept">القسم</label><input type="text" id="cDept"></div>
+              <div><label class="f" for="cCourse">اسم الدورة</label><input type="text" id="cCourse"></div>
+            </div>
+          </fieldset>
+          <fieldset><legend>المشرفون والمعلمون والتوقيعات</legend>
+            <div class="adm-g2">
+              <div><label class="f" for="cSheikha">المشرفة كما تُذكر في نص الشهادة</label><input type="text" id="cSheikha"></div>
+              <div><label class="f" for="cTeacher">اسم المعلم(ة) الافتراضي</label><input type="text" id="cTeacher"></div>
+              <div><label class="f" for="cTeachT">المسمى فوق اسم المعلم (فارغ = بحسب الاختيار)</label><input type="text" id="cTeachT" placeholder="المعلمة / المعلم"></div>
+              <div></div>
+              <div><label class="f" for="cMgrT">إدارة القسم: المسمى</label><input type="text" id="cMgrT"></div>
+              <div><label class="f" for="cMgr">إدارة القسم: الاسم</label><input type="text" id="cMgr"></div>
+              <div><label class="f" for="cDirT">إدارة المعهد: المسمى (فوق الختم)</label><input type="text" id="cDirT"></div>
+              <div><label class="f" for="cDir">إدارة المعهد: الاسم</label><input type="text" id="cDir"></div>
+            </div>
+            <p class="muted" style="margin:6px 0 0">تُكتب المسميات كما تريد أن تظهر (مدير ← مديرة، المعلم ← المعلمة).</p>
+          </fieldset>
+          <fieldset><legend>بيانات الإصدار</legend>
+            <div class="adm-g2">
+              <div><label class="f" for="cDateL">نص التاريخ</label><input type="text" id="cDateL"></div>
+              <div><label class="f" for="cNumL">نص رقم الشهادة</label><input type="text" id="cNumL"></div>
+            </div>
+          </fieldset>
+          <div class="adm-save"><button class="btn solid">حفظ بيانات الشهادة</button><span class="muted" id="cMsg"></span></div>
         </div>
-        <div class="row">
-          <div><label class="f" for="cDept">القسم</label><input type="text" id="cDept"></div>
-          <div><label class="f" for="cCourse">اسم الدورة</label><input type="text" id="cCourse"></div>
-        </div>
-        <div class="row">
-          <div><label class="f" for="cSheikha">المشرفة كما تُذكر في نص الشهادة</label><input type="text" id="cSheikha"></div>
-          <div><label class="f" for="cTeacher">اسم المعلم(ة) الافتراضي</label><input type="text" id="cTeacher"></div>
-        </div>
-        <p class="muted" style="margin:14px 0 0">العناوين تُكتب كما تريدها أن تظهر (مثلًا: مدير ← مديرة، المعلم ← المعلمة).</p>
-        <div class="row">
-          <div><label class="f" for="cTeachT">عنوان المعلم (فارغ = بحسب الاختيار)</label><input type="text" id="cTeachT" placeholder="المعلمة / المعلم"></div>
-          <div><label class="f" for="cMgrT">العنوان الأوسط</label><input type="text" id="cMgrT"></div>
-          <div><label class="f" for="cMgr">الاسم تحته</label><input type="text" id="cMgr"></div>
-        </div>
-        <div class="row">
-          <div><label class="f" for="cDirT">العنوان الأيسر (فوق الختم)</label><input type="text" id="cDirT"></div>
-          <div><label class="f" for="cDir">الاسم تحته</label><input type="text" id="cDir"></div>
-        </div>
-        <div class="row">
-          <div><label class="f" for="cDateL">نص التاريخ</label><input type="text" id="cDateL"></div>
-          <div><label class="f" for="cNumL">نص رقم الشهادة</label><input type="text" id="cNumL"></div>
-        </div>
-        <p class="muted" style="margin:14px 0 0">التقدير التلقائي: اكتب أقل نسبة لكل تقدير. إن تُركت فارغة لا يُملأ التقدير تلقائيًا.</p>
-        <div class="row" id="cGrades"></div>
-        <div style="margin-top:12px"><button class="btn solid">حفظ</button> <span class="muted" id="cMsg"></span></div>
+        <div class="adm-pv"><div class="adm-pvh">معاينة مباشرة <span class="muted">(بيانات طالب للتجربة)</span></div><canvas id="cPrev" aria-label="معاينة الشهادة"></canvas></div>
+      </form>
+    </div>
+
+    <!-- ٦. ضوابط التقديرات -->
+    <div class="adm-pane" data-pane="gr">
+      <form id="fGrades">
+        <div class="adm-tablewrap" style="max-width:640px"><table class="adm-t"><thead><tr><th>التقدير</th><th style="width:160px">الحد الأدنى ٪</th><th>النطاق</th></tr></thead><tbody id="cGrades"></tbody></table></div>
+        <p class="muted">اكتب أقل نسبة لكل تقدير، من الأعلى إلى الأدنى. التقدير الذي يُترك فارغًا لا يُملأ تلقائيًا في الشهادة.</p>
+        <div class="adm-save"><button class="btn solid">حفظ التقديرات</button><span class="muted" id="grMsg"></span></div>
       </form>
     </div>
     <div class="err-msg" id="aErr"></div>
@@ -657,6 +767,16 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
   <div class="row" style="margin-top:10px"><button class="btn solid big" type="submit">متابعة</button><button class="btn big" id="bFnOut" type="button">خروج</button></div></form>
 </div></div>
 
+<div class="modal hidden" id="mStAdd"><div class="box">
+  <h2>إضافة طلاب</h2>
+  <form id="fStudent">
+    <label class="f" for="aStudent">اسم في كل سطر (طالب واحد أو قائمة كاملة تُلصق مرة واحدة)</label>
+    <textarea id="aStudent" rows="7" required></textarea>
+    <label class="f" for="aCohort">الدفعة</label><input type="text" id="aCohort" value="الدفعة الأولى" list="cohortList"><datalist id="cohortList"></datalist>
+    <div class="row" style="margin-top:10px"><button class="btn solid big">إضافة</button><button class="btn big" type="button" id="bStAddX">إلغاء</button></div>
+  </form>
+</div></div>
+<div class="adm-toast" id="admToast" role="status" aria-live="polite"></div>
 <div class="modal hidden" id="mPw"><div class="box">
   <h2>تغيير كلمة المرور</h2>
   <p class="muted">كلمة المرور الجديدة 6 أحرف أو أرقام على الأقل، وتُحفظ مشفّرة ولا تُعرض بعد حفظها.</p>
@@ -815,7 +935,7 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=0b1dfae4"></script>
+<script src="api.js?v=a866a2e9"></script>
 <script src="frame.js?v=bcddf42e"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -2131,51 +2251,147 @@ $("bPdfOpen").onclick = () => { if (pdfNow) window.open(pdfNow.url, "_blank"); }
 $("bPdfDown").onclick = () => { if (pdfNow) downloadBlob(pdfNow.blob, pdfNow.fname); };
 $("bPdfClose").onclick = () => $("mPdf").classList.add("hidden");
 
-/* ───── الإدارة ───── */
+/* ───── الإدارة: لوحة الإعدادات بأقسام فرعية ───── */
+const SVG = d => '<svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>";
+const IC = { edit: SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'), del: SVG('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
+  ok: SVG('<path d="M5 12.5l4.5 4.5L19 7"/>'), x: SVG('<path d="M6 6l12 12M18 6L6 18"/>'), eye: SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>') };
+const GRADE_COL = { "ممتاز": "#0f6b52", "جيد جدًا": "#2f7d9a", "جيد": "#b7791f", "مقبول": "#8a6a5a" };
+let admPane = "st", admDirty = new Set(), admSess = [], stQ = "", stCo = "*", stEdit = null;
+function admToast(msg, err) { const t = $("admToast"); t.textContent = msg; t.classList.toggle("err", !!err); t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
+function admMark(p, on) { on ? admDirty.add(p) : admDirty.delete(p); const b = document.querySelector('#admTabs [data-p="' + p + '"]'); if (b) b.classList.toggle("dirty", on); }
+const admLeaveOk = () => !admDirty.size || confirm("في هذا القسم تعديلات لم تُحفظ. هل تريد المغادرة دون حفظها؟");
+document.querySelectorAll("#admTabs button").forEach(b => { b.insertAdjacentHTML("beforeend", '<i class="dot" title="تعديلات غير محفوظة"></i>');
+  b.onclick = () => { if (b.dataset.p === admPane) return; if (admDirty.has(admPane) && !confirm("في هذا القسم تعديلات لم تُحفظ. هل تريد الانتقال دون حفظها؟")) return;
+    if (admDirty.has(admPane)) { admMark(admPane, false); renderAdmin(); } admTab(b.dataset.p); }; });
+function admTab(p) { admPane = p; document.querySelectorAll("#admTabs button").forEach(b => { b.classList.toggle("on", b.dataset.p === p); b.setAttribute("aria-selected", b.dataset.p === p); });
+  document.querySelectorAll("#vAdmin .adm-pane").forEach(x => x.classList.toggle("on", x.dataset.pane === p)); try { localStorage.setItem("exam-adm-pane", p); } catch (e) {}
+  if (p === "ce") certPrev(); }
+try { const p = localStorage.getItem("exam-adm-pane"); if (p) admPane = p; } catch (e) {}
+[["fMax", "mx"], ["fLessons", "ls"], ["fCert", "ce"], ["fGrades", "gr"]].forEach(([f, p]) => $(f).addEventListener("input", () => admMark(p, true)));
+// مغادرة صفحة الإدارة من شريط الأعلى وفيها تعديلات غير محفوظة: نسأل أولًا
+$("hdr").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.id === "bAdmin" || navCur !== "vAdmin" || !admDirty.size) return;
+  if (!admLeaveOk()) { e.stopImmediatePropagation(); e.preventDefault(); return; } ["mx", "ls", "ce", "gr"].forEach(p => admMark(p, false)); }, true);
+window.addEventListener("beforeunload", e => { if (navCur === "vAdmin" && admDirty.size) { e.preventDefault(); e.returnValue = ""; } });
+
 async function renderAdmin() {
   $("aErr").textContent = "";
   await loadBasics();
-  $("aStudents").innerHTML = "";
+  try { admSess = await api.listSessions({}); } catch (e) { admSess = []; }
   const cohorts = [...new Set(allStudents.map(s => s.cohort || ""))];
   $("cohortList").innerHTML = cohorts.filter(Boolean).map(c => '<option value="' + esc(c) + '">').join("");
-  cohorts.forEach(co => {
-    const h = document.createElement("div"); h.className = "muted"; h.style.cssText = "margin:10px 0 2px;font-weight:700";
-    h.textContent = (co || "بلا دفعة") + " — " + allStudents.filter(s => (s.cohort || "") === co && s.active !== false).length + " طالب"; $("aStudents").appendChild(h);
-    allStudents.filter(s => (s.cohort || "") === co).forEach(s => {
-      const d = document.createElement("div"); d.className = "item"; if (s.active === false) d.style.opacity = ".55";
-      const i = document.createElement("input"); i.type = "text"; i.value = s.name; i.className = "grow"; i.setAttribute("aria-label", "اسم الطالب");
-      const c = document.createElement("input"); c.type = "text"; c.value = s.cohort || ""; c.style.maxWidth = "170px"; c.setAttribute("aria-label", "الدفعة"); c.setAttribute("list", "cohortList");
-      const b = document.createElement("button"); b.className = "btn"; b.textContent = "حفظ";
-      b.onclick = async () => { try { await api.updateStudent(s.id, { name: i.value.trim(), cohort: c.value.trim() }); b.textContent = "حُفظ ✓"; } catch (e) { $("aErr").textContent = e.message; } };
-      const r = document.createElement("button"); r.className = "btn red";
-      if (s.active === false) { r.textContent = "إظهار"; r.onclick = async () => { await api.updateStudent(s.id, { active: true }); renderAdmin(); }; }
-      else { r.textContent = "حذف"; r.onclick = async () => { if (!confirm("حذف " + s.name + "؟")) return; try { const res = await api.removeStudent(s.id); if (res === "hidden") alert("لهذا الطالب اختبارات محفوظة، فلم يُحذف حتى لا تضيع نتائجه، بل أُخفي من قائمة بدء الاختبار. يمكنك إظهاره متى شئت."); renderAdmin(); } catch (e) { $("aErr").textContent = e.message; } }; }
-      d.append(i, c, b, r); $("aStudents").appendChild(d);
-    });
-  });
-  $("aRiwayat").innerHTML = riwayat.map(r => '<div class="item">' + esc(r.name) + "</div>").join("");
+  drawStudents();
+  // الروايات
+  $("aRiwayat").innerHTML = "";
+  riwayat.forEach((r, i) => { const n = admSess.filter(x => x.riwaya_id === r.id).length, tr = document.createElement("tr"); tr.className = "item";
+    tr.innerHTML = '<td class="n">' + (i + 1) + '</td><td class="nm">' + esc(r.name) + "</td><td>" + (n ? n + " اختبار" : '<span class="muted">—</span>') + '</td><td class="act"></td>';
+    const act = tr.querySelector(".act"), nm = tr.querySelector(".nm");
+    const be = document.createElement("button"); be.type = "button"; be.className = "ib"; be.title = "تعديل"; be.setAttribute("aria-label", "تعديل " + r.name); be.innerHTML = IC.edit;
+    be.onclick = () => { nm.innerHTML = ""; const inp = document.createElement("input"); inp.type = "text"; inp.value = r.name; inp.setAttribute("aria-label", "اسم الرواية"); nm.appendChild(inp); inp.focus();
+      act.innerHTML = ""; const s = document.createElement("button"); s.type = "button"; s.className = "ib okb"; s.title = "حفظ"; s.innerHTML = IC.ok;
+      s.onclick = async () => { const v = inp.value.trim(); if (!v) return; try { await api.updateRiwaya(r.id, v); admToast("حُفظ اسم الرواية ✓"); renderAdmin(); } catch (e) { admToast(e.message, 1); } };
+      const c = document.createElement("button"); c.type = "button"; c.className = "ib"; c.title = "إلغاء"; c.innerHTML = IC.x; c.onclick = () => renderAdmin(); act.append(s, c);
+      inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); s.click(); } if (e.key === "Escape") c.click(); }; };
+    const bd = document.createElement("button"); bd.type = "button"; bd.className = "ib del"; bd.title = "حذف"; bd.setAttribute("aria-label", "حذف " + r.name); bd.innerHTML = IC.del;
+    bd.onclick = async () => { if (n) { admToast("هذه الرواية مستعملة في " + n + " اختبار، فلا تُحذف. يمكنك تعديل اسمها.", 1); return; }
+      if (!confirm("حذف رواية «" + r.name + "»؟")) return; try { await api.removeRiwaya(r.id); admToast("حُذفت الرواية"); renderAdmin(); } catch (e) { admToast(e.message, 1); } };
+    act.append(be, bd); $("aRiwayat").appendChild(tr); });
+  if (!riwayat.length) $("aRiwayat").innerHTML = '<tr><td colspan="4" class="muted">لا روايات بعد.</td></tr>';
+  // الدرجات
   $("aWmax").value = settings.written_max != null ? settings.written_max : "";
-  $("aMaxMsg").textContent = settings.written_max != null ? "" : "لم تُضبط بعد — مطلوبة قبل إدخال الدرجات.";
+  $("aMaxMsg").textContent = settings.written_max != null ? "" : "لم تُضبط بعد، وهي مطلوبة قبل إدخال الدرجات.";
   const lm = settings.lesson_max || {};
-  $("aLessons").innerHTML = (window.TAHAJJI_LESSONS || []).map(L => '<div class="item"><div class="grow">' + esc(L.name + " · " + L.title) + '</div><input type="text" inputmode="decimal" data-n="' + L.n + '" style="max-width:110px;text-align:center;font-weight:700" value="' + esc(lm[L.n] != null ? lm[L.n] : "") + '"></div>').join("");
+  $("aLessons").innerHTML = (window.TAHAJJI_LESSONS || []).map(L => '<tr class="item"><td class="n">' + L.n + "</td><td>" + esc(L.title) + '</td><td><input type="text" inputmode="decimal" data-n="' + L.n + '" aria-label="الدرجة الكاملة للدرس ' + L.n + '" value="' + esc(lm[L.n] != null ? lm[L.n] : "") + '"></td></tr>').join("");
+  admSums();
+  // الشهادة
   const t = certTemplate(); $("cInst").value = t.institute; $("cSup").value = t.supervision; $("cDept").value = t.dept; $("cCourse").value = t.course; $("cMgr").value = t.managerName; $("cDir").value = t.directorName;
   $("cSheikha").value = t.sheikha || ""; $("cTeacher").value = t.teacherName || ""; $("cTeachT").value = t.teacherTitle || ""; $("cMgrT").value = t.managerTitle || ""; $("cDirT").value = t.directorTitle || ""; $("cDateL").value = t.dateLabel || ""; $("cNumL").value = t.numberLabel || "";
+  // التقديرات
   const gm = t.gradeMins || {};
-  $("cGrades").innerHTML = ExamCert.GRADES.map((g, i) => '<div><label class="f" for="cGm' + i + '">' + esc(g) + ' من</label><input type="text" inputmode="decimal" id="cGm' + i + '" data-g="' + esc(g) + '" value="' + esc(gm[g] != null ? gm[g] : "") + '" placeholder="٪"></div>').join("");
+  $("cGrades").innerHTML = ExamCert.GRADES.map((g, i) => '<tr><td><span class="gbadge" style="background:' + (GRADE_COL[g] || "#666") + '">' + esc(g) + '</span></td><td><input type="text" inputmode="decimal" id="cGm' + i + '" data-g="' + esc(g) + '" aria-label="الحد الأدنى لتقدير ' + esc(g) + '" value="' + esc(gm[g] != null ? gm[g] : "") + '" placeholder="٪"></td><td class="rg muted"></td></tr>').join("");
+  grRanges();
+  ["mx", "ls", "ce", "gr"].forEach(p => admMark(p, false));
+  admTab(admPane);
 }
-const adminDo = (form, fn) => $(form).addEventListener("submit", async e => { e.preventDefault(); $("aErr").textContent = ""; try { await fn(); await renderAdmin(); } catch (err) { $("aErr").textContent = err.message; } });
-adminDo("fStudent", async () => { const names = $("aStudent").value.split(/\n+/).map(x => x.replace(/^[\s\d٠-٩.\-–)]+/, "").trim()).filter(Boolean); if (!names.length) throw new Error("اكتب اسمًا واحدًا على الأقل"); const known = new Set(allStudents.map(s => s.name)); const fresh = names.filter(n => !known.has(n)); if (fresh.length) await api.addStudents(fresh, $("aCohort").value.trim()); $("aStudent").value = ""; $("aErr").textContent = "أُضيف " + fresh.length + " اسمًا" + (names.length > fresh.length ? " (وتُرك " + (names.length - fresh.length) + " لأنه موجود مسبقًا)" : ""); });
-adminDo("fRiwaya", async () => { await api.addRiwaya($("aRiwaya").value.trim()); $("aRiwaya").value = ""; });
-adminDo("fMax", async () => { const w = num($("aWmax").value); if (!(w > 0)) throw new Error("اكتب درجة أكبر من صفر"); await api.saveSettings({ written_max: w }); settings = await api.getSettings(); });
-adminDo("fCert", async () => { const t = Object.assign({}, (settings && settings.cert_template) || {}, { institute: $("cInst").value.trim(), supervision: $("cSup").value.trim(), dept: $("cDept").value.trim(), course: $("cCourse").value.trim(), managerName: $("cMgr").value.trim(), directorName: $("cDir").value.trim(),
-  sheikha: $("cSheikha").value.trim(), teacherName: $("cTeacher").value.trim(), teacherTitle: $("cTeachT").value.trim(), managerTitle: $("cMgrT").value.trim(), directorTitle: $("cDirT").value.trim(), dateLabel: $("cDateL").value.trim(), numberLabel: $("cNumL").value.trim() });
-  const gm = {}; let bad = false; $("cGrades").querySelectorAll("input").forEach(i => { const v = i.value.trim(); if (v === "") return; const n = num(v); if (isNaN(n) || n < 0 || n > 100) bad = true; else gm[i.dataset.g] = n; });
-  if (bad) throw new Error("حدود التقدير نسب بين 0 و100"); t.gradeMins = gm;
-  await api.saveSettings({ cert_template: t }); $("cMsg").textContent = "حُفظ ✓"; });
-$("bAll").onclick = () => { const v = $("aAll").value.trim(); $("aLessons").querySelectorAll("input").forEach(i => i.value = v); };
-adminDo("fLessons", async () => { const lm = {}; let bad = false;
-  $("aLessons").querySelectorAll("input").forEach(i => { const t = i.value.trim(); if (t === "") return; const v = num(t); if (!(v > 0)) bad = true; else lm[i.dataset.n] = v; });
-  if (bad) throw new Error("درجة الدرس يجب أن تكون أكبر من صفر"); await api.saveSettings({ lesson_max: lm }); settings = await api.getSettings(); $("aLMsg").textContent = "حُفظ ✓"; });
+// الطلاب: جدول مع بحث وتصفية
+function drawStudents() {
+  const cos = [...new Set(allStudents.map(s => s.cohort || ""))], cnt = co => allStudents.filter(s => (co === "*" || (s.cohort || "") === co) && s.active !== false).length;
+  if (stCo !== "*" && !cos.includes(stCo)) stCo = "*";
+  $("stCohort").innerHTML = '<option value="*">كل الدفعات (' + cnt("*") + ")</option>" + cos.map(c => '<option value="' + esc(c) + '"' + (c === stCo ? " selected" : "") + ">" + esc(c || "بلا دفعة") + " (" + cnt(c) + ")</option>").join("");
+  $("stChips").innerHTML = ['<button type="button" data-co="*" class="' + (stCo === "*" ? "on" : "") + '">الكل <b>' + cnt("*") + "</b></button>"].concat(cos.map(c => '<button type="button" data-co="' + esc(c) + '" class="' + (c === stCo ? "on" : "") + '">' + esc(c || "بلا دفعة") + " <b>" + cnt(c) + "</b></button>")).join("");
+  $("stChips").querySelectorAll("button").forEach(b => b.onclick = () => { stCo = b.dataset.co; drawStudents(); });
+  const q = stQ.trim().replace(/[ًٌٍَُِّْـ]/g, ""), list = allStudents.filter(s => (stCo === "*" || (s.cohort || "") === stCo) && (!q || s.name.replace(/[ًٌٍَُِّْـ]/g, "").includes(q)));
+  const tb = $("aStudents"); tb.innerHTML = "";
+  list.forEach((s, i) => {
+    const tr = document.createElement("tr"); tr.className = "item" + (s.active === false ? " off" : "");
+    const td = h => { const x = document.createElement("td"); if (h != null) x.innerHTML = h; tr.appendChild(x); return x; };
+    td(i + 1 + "").className = "n";
+    const tn = td(), tc = td(), ta = td(); ta.className = "act";
+    const btn = (cls, title, html, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "ib " + cls; b.title = title; b.setAttribute("aria-label", title + " " + s.name); b.innerHTML = html; b.onclick = fn; ta.appendChild(b); return b; };
+    if (stEdit === s.id) {
+      const i1 = document.createElement("input"); i1.type = "text"; i1.value = s.name; i1.setAttribute("aria-label", "اسم الطالب"); tn.appendChild(i1);
+      const i2 = document.createElement("input"); i2.type = "text"; i2.value = s.cohort || ""; i2.setAttribute("list", "cohortList"); i2.setAttribute("aria-label", "الدفعة"); tc.appendChild(i2);
+      const save = async () => { const nm = i1.value.trim(); if (!nm) { admToast("اكتب الاسم", 1); return; } try { await api.updateStudent(s.id, { name: nm, cohort: i2.value.trim() }); stEdit = null; admToast("حُفظ ✓"); await renderAdmin(); } catch (e) { admToast(e.message, 1); } };
+      btn("okb", "حفظ", IC.ok, save); btn("", "إلغاء", IC.x, () => { stEdit = null; drawStudents(); });
+      [i1, i2].forEach(x => x.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") { stEdit = null; drawStudents(); } });
+      setTimeout(() => i1.focus(), 0);
+    } else {
+      tn.textContent = s.name; if (s.active === false) tn.insertAdjacentHTML("beforeend", '<span class="tag">مخفي</span>');
+      tc.textContent = s.cohort || "—";
+      btn("", "تعديل", IC.edit, () => { stEdit = s.id; drawStudents(); });
+      if (s.active === false) btn("", "إظهار", IC.eye, async () => { try { await api.updateStudent(s.id, { active: true }); admToast("أُظهر الطالب"); renderAdmin(); } catch (e) { admToast(e.message, 1); } });
+      else btn("del red", "حذف", IC.del, async () => { if (!confirm("حذف " + s.name + "؟")) return; try { const res = await api.removeStudent(s.id); if (res === "hidden") alert("لهذا الطالب اختبارات محفوظة، فلم يُحذف حتى لا تضيع نتائجه، بل أُخفي من قائمة بدء الاختبار. يمكنك إظهاره متى شئت."); else admToast("حُذف الطالب"); renderAdmin(); } catch (e) { admToast(e.message, 1); } });
+    }
+    tb.appendChild(tr);
+  });
+  $("stEmpty").textContent = list.length ? "" : (allStudents.length ? "لا نتائج لهذا البحث." : "لا طلاب بعد. اضغط «إضافة طلاب».");
+}
+$("stSearch").addEventListener("input", e => { stQ = e.target.value; drawStudents(); });
+$("stCohort").onchange = e => { stCo = e.target.value; drawStudents(); };
+$("bStAdd").onclick = () => { $("aStudent").value = ""; if (stCo !== "*" && stCo) $("aCohort").value = stCo; $("mStAdd").classList.remove("hidden"); $("aStudent").focus(); };
+$("bStAddX").onclick = () => $("mStAdd").classList.add("hidden");
+$("fStudent").addEventListener("submit", async e => { e.preventDefault();
+  try { const names = $("aStudent").value.split(/\n+/).map(x => x.replace(/^[\s\d٠-٩.\-–)]+/, "").trim()).filter(Boolean); if (!names.length) throw new Error("اكتب اسمًا واحدًا على الأقل");
+    const known = new Set(allStudents.map(s => s.name)); const fresh = [...new Set(names.filter(n => !known.has(n)))];
+    if (fresh.length) await api.addStudents(fresh, $("aCohort").value.trim()); $("aStudent").value = ""; $("mStAdd").classList.add("hidden");
+    admToast("أُضيف " + fresh.length + " اسمًا" + (names.length > fresh.length ? "، وتُرك " + (names.length - fresh.length) + " لأنه موجود مسبقًا" : "") + " ✓"); await renderAdmin();
+  } catch (err) { admToast(err.message, 1); } });
+// الروايات
+$("fRiwaya").addEventListener("submit", async e => { e.preventDefault(); try { await api.addRiwaya($("aRiwaya").value.trim()); $("aRiwaya").value = ""; admToast("أُضيفت الرواية ✓"); await renderAdmin(); } catch (err) { admToast(err.message, 1); } });
+// المجاميع
+function lessonInputs() { const lm = {}; let bad = false; $("aLessons").querySelectorAll("input").forEach(i => { const t = i.value.trim(); if (t === "") return; const v = num(t); if (!(v > 0)) bad = true; else lm[i.dataset.n] = v; }); return { lm, bad }; }
+const r2 = v => Math.round(v * 100) / 100;
+function admSums() {
+  const { lm } = lessonInputs(), oral = r2(Object.values(lm).reduce((a, b) => a + b, 0)), w = num($("aWmax").value);
+  $("lsSum").textContent = oral; $("mxOral").textContent = oral || "—"; $("mxTotal").textContent = (w > 0 ? r2(w + oral) : "—");
+}
+$("aLessons").addEventListener("input", admSums); $("aWmax").addEventListener("input", admSums);
+$("bAll").onclick = () => { const v = $("aAll").value.trim(); $("aLessons").querySelectorAll("input").forEach(i => i.value = v); admMark("ls", true); admSums(); };
+$("fMax").addEventListener("submit", async e => { e.preventDefault(); try { const w = num($("aWmax").value); if (!(w > 0)) throw new Error("اكتب درجة أكبر من صفر");
+  await api.saveSettings({ written_max: w }); settings = await api.getSettings(); admMark("mx", false); admToast("حُفظت الدرجة الكاملة للكتابي ✓"); await renderAdmin(); } catch (err) { admToast(err.message, 1); } });
+$("fLessons").addEventListener("submit", async e => { e.preventDefault(); try { const { lm, bad } = lessonInputs(); if (bad) throw new Error("درجة الدرس يجب أن تكون أكبر من صفر");
+  await api.saveSettings({ lesson_max: lm }); settings = await api.getSettings(); admMark("ls", false); admToast("حُفظت درجات الدروس ✓"); await renderAdmin(); } catch (err) { admToast(err.message, 1); } });
+// الشهادة: الحفظ والمعاينة المباشرة
+const CERT_IDS = [["cInst", "institute"], ["cSup", "supervision"], ["cDept", "dept"], ["cCourse", "course"], ["cMgr", "managerName"], ["cDir", "directorName"], ["cSheikha", "sheikha"], ["cTeacher", "teacherName"], ["cTeachT", "teacherTitle"], ["cMgrT", "managerTitle"], ["cDirT", "directorTitle"], ["cDateL", "dateLabel"], ["cNumL", "numberLabel"]];
+const certForm = () => { const t = Object.assign({}, (settings && settings.cert_template) || {}); CERT_IDS.forEach(([id, k]) => t[k] = $(id).value.trim()); return t; };
+let cpvT = null;
+function certPrev() { clearTimeout(cpvT); cpvT = setTimeout(async () => { if (admPane !== "ce" || navCur !== "vAdmin") return;
+  const t = Object.assign({}, certTemplate(), certForm());
+  try { await ExamCert.draw($("cPrev"), Object.assign(t, { name: "اسم الطالب للتجربة", gender: "m", riwaya: (riwayat[0] && riwayat[0].name) || "حفص عن عاصم", country: "", percent: "96", grade: "ممتاز", date: todayStr(), number: "0001" })); } catch (e) {} }, 350); }
+$("fCert").addEventListener("input", certPrev);
+$("fCert").addEventListener("submit", async e => { e.preventDefault(); try { await api.saveSettings({ cert_template: certForm() }); settings = await api.getSettings(); admMark("ce", false); $("cMsg").textContent = "حُفظ ✓"; admToast("حُفظت بيانات الشهادة ✓"); } catch (err) { admToast(err.message, 1); } });
+// التقديرات: يجب أن تنزل النسب من الأعلى إلى الأدنى
+function grRead() { const rows = [...$("cGrades").querySelectorAll("input")], gm = {}; let err = "", prev = null;
+  rows.forEach(i => i.classList.remove("bad"));
+  rows.forEach(i => { const v = i.value.trim(); if (v === "") return; const n = num(v); if (isNaN(n) || n < 0 || n > 100) { i.classList.add("bad"); err = err || "حدود التقدير نسب بين 0 و100"; return; }
+    if (prev && n >= prev.n) { i.classList.add("bad"); err = err || "يجب أن يكون حدّ «" + i.dataset.g + "» أقل من حدّ «" + prev.g + "»"; }
+    gm[i.dataset.g] = n; prev = { n, g: i.dataset.g }; });
+  return { gm, err }; }
+function grRanges() { const { gm } = grRead(); let top = 100;
+  $("cGrades").querySelectorAll("tr").forEach(tr => { const i = tr.querySelector("input"), g = i.dataset.g, rg = tr.querySelector(".rg");
+    if (gm[g] == null) { rg.textContent = "لا يُملأ تلقائيًا"; return; } rg.textContent = "من " + gm[g] + "٪ إلى " + (top === 100 ? "100٪" : "أقل من " + top + "٪"); top = gm[g]; }); }
+$("cGrades").addEventListener("input", grRanges);
+$("fGrades").addEventListener("submit", async e => { e.preventDefault(); const { gm, err } = grRead(); if (err) { admToast(err, 1); return; }
+  try { const t = Object.assign({}, (settings && settings.cert_template) || {}, { gradeMins: gm }); await api.saveSettings({ cert_template: t }); settings = await api.getSettings(); admMark("gr", false); $("grMsg").textContent = "حُفظ ✓"; admToast("حُفظت ضوابط التقديرات ✓"); } catch (er) { admToast(er.message, 1); } });
 /* ───── الإعدادات: حسابات اللجنة ───── */
 $("bSettings").onclick = () => { show("vSettings"); renderSettings(); };
 const permBoxes = a => '<label><input type="checkbox" data-p="sessions"' + (a.can_sessions ? " checked" : "") + "> إدارة جلسات الاختبار</label>" +
