@@ -334,6 +334,8 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
 .adm-toast.err{background:#b42318}
 @media (max-width:900px){.adm-cert{grid-template-columns:1fr}.adm-pv{position:static;order:-1}}
 @media (max-width:640px){.adm-bar select{max-width:none;flex:1 1 140px}.adm-t .n{width:34px}.adm-cards{grid-template-columns:1fr}.adm-g2{grid-template-columns:1fr}.adm-tabs button span{font-size:14px}.adm-pane{padding:12px}.adm-sum{margin-inline-start:0}.adm-t td,.adm-t th{padding:6px 8px}}
+.sdone{border:1px solid #9fd3b0;background:#ecf8f0;color:#146c35;border-radius:10px;padding:6px 10px;font:inherit;font-weight:700;cursor:pointer;min-height:40px}
+.sdone u{font-weight:400;color:#0d5a2a;margin-inline-start:6px}
 </style>
 </head>
 <body>
@@ -586,6 +588,7 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
           <label><input type="checkbox" id="acG2"> لجنة ١</label>
           <label><input type="checkbox" id="acG3"> لجنة ٢</label>
           <label><input type="checkbox" id="acC"> إصدار الشهادات</label>
+          <label style="color:#0f5a46;font-weight:700"><input type="checkbox" id="acV"> 👁 عرض الدرجات والنتائج (المصحّح)</label>
         </div>
         <div style="margin-top:12px"><button class="btn solid">إنشاء الحساب</button> <span id="acMsg" class="muted"></span></div>
       </form>
@@ -726,9 +729,9 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
   </div>
   <div class="lessons" id="lessonBar"></div>
   <div class="lgrade" id="lgBar"><button class="btn zoom-only" id="bPauseZ" type="button">⏸ حفظ واستراحة</button><button class="btn zoom-only" id="bLeaveZ" type="button">🏠 القائمة الرئيسية</button><button class="btn zoom-only" id="bStudentScreenZ" type="button">📺 شاشة الطالب</button><button class="btn zoom-only" id="bPrevL" type="button" title="الدرس السابق">▶ السابق</button><button class="btn zoom-only" id="bNextL" type="button" title="الدرس التالي">التالي ◀</button><span id="lgLabel"></span>
-    <span class="slot" id="slot1"><span class="who">المختبِر<b id="sn1">—</b></span><input type="text" id="sv1" inputmode="decimal" autocomplete="off" aria-label="درجة المختبِر"></span>
-    <span class="slot" id="slot2"><span class="who">لجنة ١<b id="sn2">—</b></span><input type="text" id="sv2" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ١"></span>
-    <span class="slot" id="slot3"><span class="who">لجنة ٢<b id="sn3">—</b></span><input type="text" id="sv3" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ٢"></span>
+    <span class="slot" id="slot1"><span class="who">المختبِر<b id="sn1">—</b></span><button type="button" class="sdone hidden" id="sd1" title="اضغط لتعديل درجتك">تم حفظ درجتك ✓ <u>تعديل</u></button><input type="text" id="sv1" inputmode="decimal" autocomplete="off" aria-label="درجة المختبِر"></span>
+    <span class="slot" id="slot2"><span class="who">لجنة ١<b id="sn2">—</b></span><button type="button" class="sdone hidden" id="sd2" title="اضغط لتعديل درجتك">تم حفظ درجتك ✓ <u>تعديل</u></button><input type="text" id="sv2" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ١"></span>
+    <span class="slot" id="slot3"><span class="who">لجنة ٢<b id="sn3">—</b></span><button type="button" class="sdone hidden" id="sd3" title="اضغط لتعديل درجتك">تم حفظ درجتك ✓ <u>تعديل</u></button><input type="text" id="sv3" inputmode="decimal" autocomplete="off" aria-label="درجة لجنة ٢"></span>
     <button class="btn solid" id="bSaveGrade" type="button">حفظ الدرجة</button>
     <span class="avg wait" id="avgBox">معدّل الدرس<output id="lgAvg" aria-live="polite">بانتظار استكمال الدرجات</output></span>
     <span id="lgMsg"></span>
@@ -935,7 +938,7 @@ body.theme-dir .panel{border-color:var(--line);box-shadow:0 2px 0 rgba(201,162,7
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=f6dc813a"></script>
-<script src="api.js?v=a866a2e9"></script>
+<script src="api.js?v=dcd786c1"></script>
 <script src="frame.js?v=bcddf42e"></script>
 <script src="cert.js?v=71483f08"></script>
 <script src="xlsx.js?v=62244ed3"></script>
@@ -955,6 +958,11 @@ const PAGES = [];
 let api = null, me = null, students = [], allStudents = [], riwayat = [], settings = null, accounts = [];
 /* الصلاحيات: يقرؤها الخادم في كل طلب؛ وهنا فقط لإظهار ما يناسب كل حساب */
 const can = p => !!(me && me.can && me.can[p]);
+/* «عرض الدرجات والنتائج»: من لا يملكها لا تصله أي درجة من الخادم أصلًا؛ والواجهة تتبع ذلك */
+const VG = () => !!(me && me.viewGrades);
+const loadGrades = id => VG() ? api.listLessonGrades(id) : api.gradeStatus(id);
+const filledFor = n => new Set(gradesNow.filter(g => +g.lesson === +n).map(g => +g.slot));
+let blindEdit = {};
 const accName = id => { const a = accounts.find(x => x.user_id === id); return a ? (a.display_name || a.login || "") : ""; };
 const testerOf = s => s ? (s.tester_id || s.examiner_id) : null;
 const slotOwner = (s, k) => !s ? null : k === 1 ? s.tester_id : k === 2 ? s.c1_id : s.c2_id;   // المعيَّن لهذه الخانة في الاختبار، أو فارغ = مفتوحة
@@ -1012,13 +1020,14 @@ $("bBack").onclick = () => {
 };
 function show(v) {
   if (me && me.examOnly && !["vStart", "vLogin", "vNoAccess", "vSetup"].includes(v)) v = "vStart";   // حساب «الاختبار فقط»
+  if (me && !VG() && ["vWritten", "vWX", "vReports", "vCerts"].includes(v)) v = "vStart";   // فيها درجات ونتائج
   if (NAV_BTN[v]) { if (navCur && navCur !== v && !navBack) { navStack.push(navCur); navStack = navStack.slice(-40); } navCur = v; }
   else { navStack = []; navCur = null; }
   VIEWS.forEach(x => $(x).classList.toggle("hidden", x !== v));
   $("vExam").classList.add("hidden");
   const inApp = me && me.isExaminer;
   const lock = !!(me && me.examOnly);
-  ["bHome", "bWritten", "bWX", "bRecords", "bReports", "bCerts", "bOut"].forEach(b => $(b).classList.toggle("hidden", (!inApp && b !== "bOut") || (lock && !["bHome", "bOut"].includes(b))));
+  ["bHome", "bWritten", "bWX", "bRecords", "bReports", "bCerts", "bOut"].forEach(b => $(b).classList.toggle("hidden", (!inApp && b !== "bOut") || (lock && !["bHome", "bOut"].includes(b)) || (!VG() && ["bWritten", "bWX", "bReports", "bCerts"].includes(b))));
   $("bOut").classList.toggle("hidden", !me);
   $("bAdmin").classList.toggle("hidden", !(me && me.isAdmin));
   $("bSettings").classList.toggle("hidden", !(me && me.isAdmin));
@@ -1031,7 +1040,7 @@ function show(v) {
 }
 const VIEWS_ALL = ["vSetup", "vLogin", "vNoAccess", "vDash", "vStart", "vWritten", "vWX", "vRecords", "vReports", "vCerts", "vAdmin", "vSettings"];
 const curView = () => VIEWS_ALL.find(v => !$(v).classList.contains("hidden"));
-function permSummary(m) { if (!m) return ""; if (m.isAdmin) return "الحساب الرئيسي"; const t = [m.can.sessions && "إدارة الجلسات", m.slots.length && "يكتب في: " + slotsText(m.slots), m.can.certs && "الشهادات"].filter(Boolean); return t.length ? t.join("، ") : "عرض فقط"; }
+function permSummary(m) { if (!m) return ""; if (m.isAdmin) return "الحساب الرئيسي"; const t = [m.can.sessions && "إدارة الجلسات", m.slots.length && "يكتب في: " + slotsText(m.slots), m.can.certs && "الشهادات", m.viewGrades && "عرض الدرجات والنتائج"].filter(Boolean); return t.length ? t.join("، ") : "عرض فقط"; }
 /* تغيّرت صلاحيات الحساب وهو مفتوح: يُعاد رسم ما يراه فورًا */
 function applyPerms() {
   showMeName();
@@ -1044,7 +1053,7 @@ function applyPerms() {
   if (v === "vStart") onPick(); else if (v === "vWritten") renderWritten(); else if (v === "vRecords") renderRecords(); else if (v === "vCerts") renderCerts();
 }
 /* فحص الحساب كل بضع ثوانٍ: إن عُطّل يتوقف فورًا، وإن تغيّرت صلاحياته تسري مباشرة */
-const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.slots.join(","), m.can.certs, m.name, m.examOnly, m.ui, m.title].join("|") : "-";
+const permKey = m => m ? [m.isExaminer, m.isAdmin, m.can.sessions, m.slots.join(","), m.can.certs, m.name, m.examOnly, m.ui, m.title, m.viewGrades].join("|") : "-";
 let checking = false;
 async function checkMe() {
   if (!me || !api || checking) return; checking = true;
@@ -1352,7 +1361,7 @@ async function onPick() {
     const d = document.createElement("div"); d.className = "item";
     const done = x.status === "graded";
     d.innerHTML = '<div class="grow"><b>' + esc(fmtTime(x.started_at)) + '</b> <span class="tag ' + (done ? "graded" : "open") + '">' + (done ? "مكتمل" : "مفتوح") + '</span><div class="muted">' +
-      (x.current_lesson ? "آخر صفحة: " + esc(pageLabel(x.current_lesson)) : "لم يبدأ بعد") + (done ? " • المجموع: " + esc(fmtN((+x.written) + (+x.oral))) : "") + '</div><div class="muted" style="font-size:13px">' + esc(rolesLine(x)) + "</div></div>";
+      (x.current_lesson ? "آخر صفحة: " + esc(pageLabel(x.current_lesson)) : "لم يبدأ بعد") + (done && VG() ? " • المجموع: " + esc(fmtN((+x.written) + (+x.oral))) : "") + '</div><div class="muted" style="font-size:13px">' + esc(rolesLine(x)) + "</div></div>";
     const mine = can("sessions") && testerOf(x) === me.id;
     const b = document.createElement("button"); b.className = "btn" + (done || !mine ? "" : " solid"); b.textContent = done ? "فتح" : mine ? "استئناف هذا الاختبار" : "فتح الاختبار";
     b.onclick = () => openSession(x.id); d.appendChild(b); addDelete(d, x, onPick); $("sessList").appendChild(d);
@@ -1370,7 +1379,7 @@ function addDelete(row, x, after) {
   if (!(me.isAdmin || (x.examiner_id === me.id && can("sessions")))) return;
   const b = document.createElement("button"); b.className = "btn red"; b.textContent = "حذف"; b.title = "حذف هذا الاختبار";
   b.onclick = async () => {
-    const what = stName(x.student_id) + " — رواية " + rwName(x.riwaya_id) + " — " + fmtTime(x.started_at) + (x.status === "graded" ? " (مكتمل، المجموع " + ((+x.written) + (+x.oral)) + ")" : " (مفتوح)");
+    const what = stName(x.student_id) + " — رواية " + rwName(x.riwaya_id) + " — " + fmtTime(x.started_at) + (x.status === "graded" ? (VG() ? " (مكتمل، المجموع " + ((+x.written) + (+x.oral)) + ")" : " (مكتمل)") : " (مفتوح)");
     if (!confirm("حذف هذا الاختبار نهائيًا مع علاماته ودرجاته؟\n" + what + "\n\nلا يمكن التراجع عن الحذف.")) return;
     b.disabled = true;
     try { await api.deleteSession(x.id); await after(); }
@@ -1387,8 +1396,8 @@ async function openSession(id) {
   S = await api.getSession(id);
   if (S && testerOf(S) === me.id && can("sessions")) { S.resumed = !!(S.display && S.display.live_at) || !!S.current_lesson; S.liveAt = Date.now(); }
   else if (S) { S.wasLive = !!(S.display && S.display.live); if (S.wasLive) joinMark(id + ":" + S.display.live_at); }
-  const [ms, gr] = await Promise.all([api.listMarks(id), api.listLessonGrades(id).catch(() => [])]);
-  gradesNow = gr; dirty = {}; followOn = !isRunner(); $("followCb").checked = followOn;
+  const [ms, gr] = await Promise.all([api.listMarks(id), loadGrades(id).catch(() => [])]);
+  gradesNow = gr; dirty = {}; blindEdit = {}; followOn = !isRunner(); $("followCb").checked = followOn;
   api.logEvent("open_exam", id);
   marks = {}; ms.forEach(m => (marks[m.lesson] = marks[m.lesson] || new Set()).add(m.g));
   $("xName").textContent = stName(S.student_id);
@@ -1405,10 +1414,10 @@ function applyExamPerms() {
   if (!S) return;
   const run = isRunner(), sl = mySlots();
   ["bShow", "bMulti", "bClearMulti", "bStudentScreen", "bStudentScreenZ", "scrPill", "bClearZ"].forEach(id => $(id).classList.toggle("hidden", !run));
-  $("bFinish").classList.toggle("hidden", !can("sessions"));
+  $("bFinish").classList.toggle("hidden", !(can("sessions") && VG()));   // الاعتماد يُظهر الشفاهي والمجموع
   $("bRoles").classList.toggle("hidden", !me.isAdmin);
   $("roPill").classList.toggle("hidden", run);
-  $("roPill").querySelector(".txt").textContent = sl.length ? "تكتب في: " + slotsText(sl) : "عرض فقط";
+  $("roPill").querySelector(".txt").textContent = sl.length ? "تكتب في: " + slotsText(sl) + (VG() ? " • مصحّح" : "") : VG() ? "المصحّح: يرى الدرجات والنتائج" : "عرض فقط";
   $("followWrap").classList.toggle("hidden", run);
   renderLessonGrade(); renderLessonBar();
 }
@@ -1462,6 +1471,14 @@ function renderLessonBar() {
     const old = !gradesNow.length && S && S.lesson_scores ? S.lesson_scores[L] : undefined;   // نتيجة قديمة قبل الخانات الثلاث
     const gpg = gradePage(L) === p.file;
     b.title = !S || !inExam(L) ? "" : !gpg ? "درجة هذا الدرس تُكتب في آخر صفحة منه" : cnt === 3 ? "معدّل الدرس" : cnt ? cnt + " من 3 خانات محفوظة" : "لم يتم التقييم بعد";
+    if (!VG()) {   // بلا أي رقم: علامة على الدرس الذي حفظتَ فيه درجتك
+      const mine = gradesNow.some(g => +g.lesson === +L && g.by_user === me.id);
+      b.title = !S || !inExam(L) ? "" : !gpg ? "درجة هذا الدرس تُكتب في آخر صفحة منه" : mine ? "حُفظت درجتك" : "";
+      b.innerHTML = esc(p.label) + (n ? '<span class="n">' + n + "</span>" : "") + (gpg && mine ? '<span class="pc" title="حُفظت درجتك">✓</span>' : "");
+      b.classList.toggle("on", p.file === curPage); b.classList.toggle("out", !!S && !inExam(L));
+      b.onclick = () => { if (!isRunner() && followOn) { followOn = false; $("followCb").checked = false; } loadPage(p.file); };
+      bar.appendChild(b); return;
+    }
     const chip = !gpg ? "" : cnt === 3 ? '<span class="sc" title="معدّل الدرس">' + esc(fmtN((have[1] + have[2] + have[3]) / 3)) + "</span>"
                : cnt ? '<span class="pc" title="خانات محفوظة">' + cnt + "/3</span>" : old != null ? '<span class="sc">' + esc(fmtN(old)) + "</span>" : "";
     b.innerHTML = esc(p.label) + (n ? '<span class="n">' + n + "</span>" : "") + chip;
@@ -1525,6 +1542,28 @@ function renderLessonGrade(fromPoll) {
   }
   const inc = inExam(n), have = gradesFor(n), ed = [1, 2, 3].filter(k => canEdit(k, n));
   $("lgLabel").textContent = "درجة " + (L.name || "الدرس") + (mx != null ? " (من " + fmtN(mx) + ")" : "") + ":";
+  if (!VG()) {   // عضو اللجنة أو المختبِر بلا «عرض الدرجات والنتائج»: خانته وحدها، ولا يُعرض أي رقم محفوظ
+    $("lgSet").classList.add("hidden"); $("avgBox").classList.add("hidden");
+    const fl = filledFor(n); let open = 0;
+    [1, 2, 3].forEach(k => {
+      const mine = ed.includes(k) && mx != null && inc, inp = $("sv" + k), key = n + ":" + k;
+      $("slot" + k).classList.toggle("hidden", !mine); $("slot" + k).classList.toggle("mine", mine);
+      if (!mine) return;
+      $("sn" + k).textContent = slotLabel(S, k, n);
+      const saved = fl.has(k), editing = !saved || blindEdit[key] || dirty[key];
+      inp.readOnly = false; inp.disabled = false; inp.placeholder = saved ? "درجتك الجديدة" : "درجتك";
+      inp.classList.toggle("hidden", !editing); $("sd" + k).classList.toggle("hidden", editing);
+      if (!dirty[key] && !(fromPoll && document.activeElement === inp)) inp.value = "";
+      if (editing) open++;
+    });
+    $("bSaveGrade").classList.toggle("hidden", !open);
+    if (mx == null) setMsg("bad", "لم تُحدَّد الدرجة الكاملة لهذا الدرس بعد — يحددها الحساب الرئيسي");
+    else if (!inc) setMsg("bad", "هذا الدرس ليس من دروس هذا الاختبار");
+    else if (!ed.length) setMsg("", "");
+    else if (!fromPoll && !$("lgMsg").dataset.keep) setMsg("", "");
+    return;
+  }
+  [1, 2, 3].forEach(k => { $("sd" + k).classList.add("hidden"); $("sv" + k).classList.remove("hidden"); });
   const canSet = mx == null && me && me.isAdmin;
   $("lgSet").classList.toggle("hidden", !canSet);
   [1, 2, 3].forEach(k => {
@@ -1552,25 +1591,27 @@ async function saveMyGrade() {
   for (const k of [1, 2, 3].filter(k => canEdit(k, n))) {
     const raw = $("sv" + k).value.trim(), v = raw === "" ? null : num(raw);
     if (v !== null && (isNaN(v) || v < 0 || v > mx)) { setMsg("bad", SLOT_NAMES[k] + ": الدرجة بين 0 و" + fmtN(mx)); return; }
+    if (!VG()) { if (v === null) continue; list.push([k, v]); continue; }   // بلا معرفة الدرجة السابقة: تُرسل الجديدة فقط
     if ((v === null && have[k] == null) || v === have[k]) continue;   // لم تتغير
     list.push([k, v]);
   }
-  if (!list.length) { setMsg("bad", [1, 2, 3].some(k => canEdit(k, n) && have[k] == null) ? "اكتب درجتك أولًا" : "لا تغيير لحفظه"); return; }
+  if (!list.length) { setMsg("bad", !VG() || [1, 2, 3].some(k => canEdit(k, n) && have[k] == null) ? "اكتب درجتك أولًا" : "لا تغيير لحفظه"); return; }
   $("bSaveGrade").disabled = true; setMsg("", "جارٍ الحفظ…");
   try {
     for (const [k, v] of list) {
       await api.saveLessonGrade(S.id, n, k, v, fullName || null);
       gradesNow = gradesNow.filter(g => !(+g.lesson === n && g.slot === k));
-      if (v !== null) gradesNow.push({ lesson: n, slot: k, score: v, by_user: me.id });
-      dirty[n + ":" + k] = false;
+      if (v !== null) gradesNow.push(VG() ? { lesson: n, slot: k, score: v, by_user: me.id } : { lesson: n, slot: k, by_user: me.id, mine: true });
+      dirty[n + ":" + k] = false; blindEdit[n + ":" + k] = false; if (!VG()) $("sv" + k).value = "";
     }
     renderLessonGrade(); renderLessonBar();
-    setMsg("ok", list.every(x => x[1] === null) ? "مُسحت درجتك" : "✓ حُفظت " + (list.length > 1 ? "الدرجات" : "درجتك"));
+    setMsg("ok", list.every(x => x[1] === null) ? "مُسحت درجتك" : !VG() ? "تم حفظ درجتك ✓" : "✓ حُفظت " + (list.length > 1 ? "الدرجات" : "درجتك"));
     pollExam();
   } catch (e) { setMsg("bad", "لم تُحفظ: " + e.message); pollExam(); }
   finally { $("bSaveGrade").disabled = false; }
 }
 $("bSaveGrade").onclick = saveMyGrade;
+[1, 2, 3].forEach(k => $("sd" + k).onclick = () => { blindEdit[curLessonN() + ":" + k] = true; renderLessonGrade(); $("sv" + k).focus(); setMsg("", "اكتب درجتك الجديدة ثم اضغط «حفظ الدرجة»"); });
 [1, 2, 3].forEach(k => {
   $("sv" + k).addEventListener("input", () => { if (canEdit(k, curLessonN())) { dirty[curLessonN() + ":" + k] = true; setMsg("", "اضغط «حفظ الدرجة»"); } });
   $("sv" + k).addEventListener("keydown", e => { if (e.key === "Enter" && canEdit(k, curLessonN())) { e.preventDefault(); saveMyGrade(); } });
@@ -1582,7 +1623,7 @@ async function pollExam() {
   if (!S || polling || $("vExam").classList.contains("hidden")) return;
   polling = true; const sid = S.id;
   try {
-    const [s2, gr] = await Promise.all([api.getSession(sid), api.listLessonGrades(sid)]);
+    const [s2, gr] = await Promise.all([api.getSession(sid), loadGrades(sid)]);
     if (!S || S.id !== sid || !s2) return;
     const before = [testerOf(S), S.c1_id, S.c2_id, JSON.stringify(S.lessons || null)].join();
     ["tester_id", "c1_id", "c2_id", "lessons", "status", "written", "oral", "written_max", "oral_max", "lesson_scores", "graded_at"].forEach(k => S[k] = s2[k]);
@@ -1841,12 +1882,12 @@ async function renderRecords() {
     const d = document.createElement("div"); d.className = "item";
     d.innerHTML = '<div class="grow"><b>' + esc(fmtTime(x.started_at)) + "</b> • رواية " + esc(rwName(x.riwaya_id)) +
       ' <span class="tag ' + (done ? "graded" : "open") + '">' + (done ? "مكتمل" : "مفتوح") + "</span>" +
-      (done ? '<div class="muted">الكتابي ' + esc(fmtN(x.written)) + " من " + esc(fmtN(x.written_max)) + " • الشفاهي " + esc(fmtN(x.oral)) + " من " + esc(fmtN(x.oral_max)) + " • المجموع " + esc(fmtN((+x.written) + (+x.oral))) + " من " + esc(fmtN((+x.written_max) + (+x.oral_max))) + " • من 100: " + esc(Math.round(((+x.written) + (+x.oral)) / ((+x.written_max) + (+x.oral_max)) * 1000) / 10) + "</div>" : "") + "</div>";
+      (done && VG() ? '<div class="muted">الكتابي ' + esc(fmtN(x.written)) + " من " + esc(fmtN(x.written_max)) + " • الشفاهي " + esc(fmtN(x.oral)) + " من " + esc(fmtN(x.oral_max)) + " • المجموع " + esc(fmtN((+x.written) + (+x.oral))) + " من " + esc(fmtN((+x.written_max) + (+x.oral_max))) + " • من 100: " + esc(Math.round(((+x.written) + (+x.oral)) / ((+x.written_max) + (+x.oral_max)) * 1000) / 10) + "</div>" : "") + "</div>";
     const add = (t, cls, fn) => { const b = document.createElement("button"); b.className = "btn " + cls; b.textContent = t; b.onclick = fn; d.appendChild(b); };
     add(done ? "فتح الاختبار" : "استئناف", "", () => openSession(x.id));
     if (done) {
-      if (me.isAdmin || (can("sessions") && (x.examiner_id === me.id || testerOf(x) === me.id))) add("تعديل الدرجات", "", () => openGrades(x));
-      add("معاينة الشهادة", "solid", () => openCert(x));
+      if (VG() && (me.isAdmin || (can("sessions") && (x.examiner_id === me.id || testerOf(x) === me.id)))) add("تعديل الدرجات", "", () => openGrades(x));
+      if (VG()) add("معاينة الشهادة", "solid", () => openCert(x));
     }
     addDelete(d, x, renderRecords);
     box.appendChild(d);
@@ -2397,6 +2438,7 @@ $("bSettings").onclick = () => { show("vSettings"); renderSettings(); };
 const permBoxes = a => '<label><input type="checkbox" data-p="sessions"' + (a.can_sessions ? " checked" : "") + "> إدارة جلسات الاختبار</label>" +
   '<span style="font-weight:700">يكتب في خانة:</span>' + [1, 2, 3].map(k => '<label><input type="checkbox" data-slot="' + k + '"' + (sl(a).includes(k) ? " checked" : "") + "> " + SLOT_NAMES[k] + "</label>").join("") +
   '<label><input type="checkbox" data-p="certs"' + (a.can_certs ? " checked" : "") + "> إصدار الشهادات</label>" +
+  '<label style="color:#0f5a46;font-weight:700"><input type="checkbox" data-x="viewGrades"' + (a.can_view_grades ? " checked" : "") + "> 👁 عرض الدرجات والنتائج (المصحّح)</label>" +
   '<label style="color:#b42318"><input type="checkbox" data-x="examOnly"' + (a.exam_only ? " checked" : "") + "> 🔒 الاختبار فقط (لا يفتح باقي التبويبات)</label>" +
   (me && me.isOwner ? '<label style="color:#8a5a00;font-weight:700"><input type="checkbox" data-x="admin"> 👑 حساب رئيسي مثل حسابي (الإعدادات والإدارة وكل الصلاحيات)</label>' : "");
 async function renderSettings() {
@@ -2405,7 +2447,7 @@ async function renderSettings() {
   const box = $("accList"); box.innerHTML = "";
   accounts.slice().sort((x, y) => (y.is_admin - x.is_admin) || String(x.created_at || "").localeCompare(String(y.created_at || ""))).forEach(a => {
     const d = document.createElement("div"); d.className = "item acc";
-    const off = a.active === false, perms = [a.can_sessions && "إدارة الجلسات", sl(a).length && "يكتب في: " + slotsText(sl(a)), a.can_certs && "الشهادات", a.exam_only && "🔒 الاختبار فقط"].filter(Boolean);
+    const off = a.active === false, perms = [a.can_sessions && "إدارة الجلسات", sl(a).length && "يكتب في: " + slotsText(sl(a)), a.can_certs && "الشهادات", a.can_view_grades && "👁 عرض الدرجات والنتائج", a.exam_only && "🔒 الاختبار فقط"].filter(Boolean);
     const g = document.createElement("div"); g.className = "grow";
     g.innerHTML = "<b>" + esc(a.display_name || a.login || "") + "</b> " + (a.is_owner ? '<span class="tag main">الحساب الرئيسي (المالك)</span>' : a.is_admin ? '<span class="tag main">👑 حساب رئيسي</span>' : off ? '<span class="tag off">معطّل</span>' : '<span class="tag graded">مفعّل</span>') +
       '<div class="muted">اسم الدخول: ' + esc(a.login || "—") + (a.is_admin ? " • كل الصلاحيات" : " • " + (perms.length ? perms.join("، ") : "عرض فقط")) + "</div>" +
@@ -2420,7 +2462,7 @@ async function renderSettings() {
       const bs = mk("حفظ الصلاحيات", "solid", () => {
         const ad = g.querySelector('input[data-x="admin"]');
         if (ad && ad.checked && !confirm("جعل «" + (a.display_name || a.login) + "» حسابًا رئيسيًا مثل حسابك؟\nيرى الإعدادات والإدارة وكل الصلاحيات، وينشئ الحسابات ويعدّلها. لا يستطيع تغيير حسابك أنت.")) return;
-        run(bs, async () => { await api.updateAccount(a.user_id, null, !off, perm()); const x = g.querySelector('input[data-x="examOnly"]').checked; if (x !== !!a.exam_only) await api.setExamOnly(a.user_id, x); if (ad && ad.checked) await api.setAdmin(a.user_id, true); });
+        run(bs, async () => { await api.updateAccount(a.user_id, null, !off, perm()); const x = g.querySelector('input[data-x="examOnly"]').checked; if (x !== !!a.exam_only) await api.setExamOnly(a.user_id, x); const vgx = g.querySelector('input[data-x="viewGrades"]').checked; if (vgx !== !!a.can_view_grades) await api.setViewGrades(a.user_id, vgx); if (ad && ad.checked) await api.setAdmin(a.user_id, true); });
       });
       mk("سجل الدخول والنشاط", "", () => openHistory(a.user_id));
       const bp = mk("كلمة مرور جديدة", "", () => {
@@ -2806,8 +2848,9 @@ $("fAcc").addEventListener("submit", async e => {
   if (accounts.some(a => (a.login || "") === login)) { msg.className = "err-msg"; msg.textContent = "اسم الدخول مستخدم لحساب آخر"; return; }
   const btn = $("fAcc").querySelector("button"); btn.disabled = true;
   try {
-    await api.createAccount(loginEmail(login), login, name, pw, { sessions: $("acS").checked, slots: [1, 2, 3].filter(k => $("acG" + k).checked), certs: $("acC").checked });
-    ["acLogin", "acName", "acPw"].forEach(id => $(id).value = ""); ["acS", "acG1", "acG2", "acG3", "acC"].forEach(id => $(id).checked = false);
+    const nid = await api.createAccount(loginEmail(login), login, name, pw, { sessions: $("acS").checked, slots: [1, 2, 3].filter(k => $("acG" + k).checked), certs: $("acC").checked });
+    if ($("acV").checked && nid) await api.setViewGrades(nid, true);
+    ["acLogin", "acName", "acPw"].forEach(id => $(id).value = ""); ["acS", "acG1", "acG2", "acG3", "acC", "acV"].forEach(id => $(id).checked = false);
     msg.className = "ok"; msg.textContent = "أُنشئ حساب «" + login + "». أعطِ العضو اسم الدخول وكلمة المرور؛ لن تظهر كلمة المرور هنا بعد الآن.";
     await renderSettings();
   } catch (err) { msg.className = "err-msg"; msg.textContent = "لم يُنشأ: " + err.message; }

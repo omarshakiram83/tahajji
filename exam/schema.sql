@@ -1019,6 +1019,199 @@ end $$;
 drop trigger if exists examiners_guard_ui on public.examiners;
 create trigger examiners_guard_ui before insert or update on public.examiners for each row execute function public.guard_examiners_ui();
 
+-- ───────────── صلاحية «عرض الدرجات والنتائج» ─────────────
+-- الدرجات ومعدّلات الدروس والكتابي والشفاهي والنتيجة والشهادات والتقارير لا يقرؤها إلا الحساب الرئيسي،
+-- أو حساب مُنح هذه الصلاحية (المصحّح). يُطبَّق المنع هنا في قاعدة البيانات نفسها، لا في الواجهة فقط:
+-- عضو اللجنة والمختبِر يكتب كلٌّ درجته في خانته، ولا تصله أي درجة محفوظة، حتى درجته هو.
+alter table public.examiners add column if not exists can_view_grades boolean not null default false;
+
+create or replace function public.can_view_grades() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.examiners where user_id = auth.uid() and active and (is_admin or can_view_grades))
+$$;
+grant execute on function public.can_view_grades() to authenticated;
+
+create or replace function public.can(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.examiners e where e.user_id = auth.uid() and e.active and
+    (e.is_admin or case p when 'sessions' then e.can_sessions when 'grade' then coalesce(array_length(e.grade_slots, 1), 0) > 0
+                          when 'certs' then e.can_certs when 'grades' then e.can_view_grades else false end))
+$$;
+
+-- منح الصلاحية أو سحبها: للحساب الرئيسي وحده، ولا يعدّل حساب رئيسي آخر إلا المالك
+create or replace function public.guard_examiners_vg() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.db_owner_context() then return new; end if;
+  if (tg_op = 'INSERT' and new.can_view_grades) or (tg_op = 'UPDATE' and new.can_view_grades is distinct from old.can_view_grades) then
+    if not public.is_admin() then raise exception 'صلاحية «عرض الدرجات والنتائج» يمنحها الحساب الرئيسي فقط'; end if;
+    if tg_op = 'UPDATE' and old.is_admin and old.user_id <> auth.uid() and not public.is_owner() then raise exception 'لا يُعدَّل حساب رئيسي آخر إلا من المالك'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists examiners_guard_vg on public.examiners;
+create trigger examiners_guard_vg before insert or update on public.examiners for each row execute function public.guard_examiners_vg();
+
+-- درجات الدروس: يقرؤها المصحّح وحده
+drop policy if exists lg_read on public.lesson_grades;
+create policy lg_read on public.lesson_grades for select to authenticated using (public.can_view_grades());
+
+-- حالة الخانات لمن يعمل في الاختبار: أيّ خانة حُفظت، ومن كتبها، ومتى — بلا أي رقم
+create or replace function public.grade_status(p_session uuid)
+returns table (lesson int, slot smallint, by_user uuid, by_name text, updated_at timestamptz, mine boolean)
+language sql stable security definer set search_path = public as $$
+  select g.lesson, g.slot, g.by_user, g.by_name, g.updated_at, g.by_user = auth.uid()
+    from public.lesson_grades g where g.session_id = p_session and public.is_examiner()
+$$;
+revoke all on function public.grade_status(uuid) from public, anon;
+grant execute on function public.grade_status(uuid) to authenticated;
+
+-- حفظ درجة في خانة (أو مسحها بـ null): نفس شروط الكتابة السابقة، ولا يعيد أي رقم.
+-- يقفل صف الاختبار أولًا، فإذا حفظ اثنان في اللحظة نفسها يُنفَّذ الحفظان بالتتابع، ولا يضيع أحدهما.
+create or replace function public.save_lesson_grade(p_session uuid, p_lesson int, p_slot int, p_score numeric, p_by_name text default null)
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare st text; prev uuid; nm text := nullif(left(btrim(coalesce(p_by_name, '')), 80), '');
+begin
+  if not public.is_examiner() then raise exception 'ليس لديك صلاحية'; end if;
+  if p_slot not between 1 and 3 then raise exception 'خانة غير صحيحة'; end if;
+  select status into st from public.sessions where id = p_session for update;
+  if not found then raise exception 'الاختبار غير موجود'; end if;
+  select by_user into prev from public.lesson_grades where session_id = p_session and lesson = p_lesson and slot = p_slot;
+  if found then
+    if not public.can_edit_grade(p_session, p_slot, prev) then raise exception 'ليست لك صلاحية الحفظ في هذه الخانة، أو حفظ فيها عضو آخر'; end if;
+    if p_score is null then
+      if st <> 'open' then raise exception 'لا تُمسح درجة بعد اعتماد النتيجة'; end if;
+      delete from public.lesson_grades where session_id = p_session and lesson = p_lesson and slot = p_slot;
+      return 'cleared';
+    end if;
+    update public.lesson_grades set score = p_score, by_name = coalesce(nm, by_name)
+     where session_id = p_session and lesson = p_lesson and slot = p_slot;
+    return 'saved';
+  end if;
+  if p_score is null then return 'none'; end if;
+  if not public.can_grade_slot(p_session, p_slot) then raise exception 'ليست لك صلاحية الحفظ في هذه الخانة، أو حفظ فيها عضو آخر'; end if;
+  insert into public.lesson_grades (session_id, lesson, slot, score, by_name) values (p_session, p_lesson, p_slot, p_score, nm);
+  return 'saved';
+end $$;
+revoke all on function public.save_lesson_grade(uuid, int, int, numeric, text) from public, anon;
+grant execute on function public.save_lesson_grade(uuid, int, int, numeric, text) to authenticated;
+
+-- حساب الشفاهي: للمصحّح (أو داخل الاعتماد وإعادة الحساب)
+create or replace function public.compute_oral_ok() returns boolean language sql stable security definer set search_path = public as $$
+  select public.can_view_grades() or coalesce(current_setting('app.grading', true), '') = '1' or public.db_owner_context()
+$$;
+do $$ declare src text; begin
+  select pg_get_functiondef('public.compute_oral(uuid)'::regprocedure) into src;
+  if position('compute_oral_ok' in src) = 0 then
+    src := replace(src, 'if not public.is_examiner() and coalesce(current_setting(''app.grading'', true), '''') <> ''1'' then return null; end if;',
+                        'if not public.compute_oral_ok() then return null; end if;');
+    if position('compute_oral_ok' in src) = 0 then raise exception 'تعذّر تحديث compute_oral'; end if;
+    execute src;
+  end if;
+end $$;
+
+-- اعتماد النتيجة يُظهر الشفاهي والمجموع، فيحتاج إدارة الجلسات و«عرض الدرجات والنتائج» معًا
+do $$ declare src text; begin
+  select pg_get_functiondef('public.finalize_session(uuid, numeric)'::regprocedure) into src;
+  if position('can_view_grades' in src) = 0 then
+    src := replace(src, 'if not public.can(''sessions'') then raise exception ''ليس لديك صلاحية إنهاء الاختبار واعتماد النتيجة''; end if;',
+                        'if not public.can(''sessions'') or not public.can_view_grades() then raise exception ''اعتماد النتيجة يحتاج صلاحيتي «إدارة جلسات الاختبار» و«عرض الدرجات والنتائج»''; end if;');
+    if position('can_view_grades' in src) = 0 then raise exception 'تعذّر تحديث finalize_session'; end if;
+    execute src;
+  end if;
+end $$;
+
+-- بعد الاعتماد: إعادة حساب الشفاهي تقفل صف الاختبار أولًا، فلا تبقى النتيجة قديمة إذا عُدّلت درجتان معًا
+create or replace function public.after_lesson_grade() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare sid uuid := coalesce(new.session_id, old.session_id); c jsonb; st text;
+begin
+  select status into st from public.sessions where id = sid for update;
+  if st = 'graded' then
+    perform set_config('app.grading', '1', true);
+    c := public.compute_oral(sid);
+    if (c->>'complete')::boolean then
+      update public.sessions set oral = (c->>'oral')::numeric, oral_max = (c->>'oral_max')::numeric, lesson_scores = c->'scores' where id = sid;
+    end if;
+    perform set_config('app.grading', '', true);
+  end if;
+  return null;
+end $$;
+
+-- أعمدة النتيجة في الاختبارات، ودرجة الكتابي عند الطالب: لا يقرؤها أحد مباشرة، وتصل إلى المصحّح من دالتين
+do $$ declare cols text; begin
+  revoke select on public.sessions from anon, authenticated;
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols from information_schema.columns
+   where table_schema = 'public' and table_name = 'sessions' and column_name not in ('written', 'oral', 'written_max', 'oral_max', 'lesson_scores');
+  execute format('grant select (%s) on public.sessions to authenticated', cols);
+  revoke select on public.students from anon, authenticated;
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols from information_schema.columns
+   where table_schema = 'public' and table_name = 'students' and column_name <> 'written';
+  execute format('grant select (%s) on public.students to authenticated', cols);
+end $$;
+
+create or replace function public.session_grades(p_ids uuid[] default null)
+returns table (id uuid, written numeric, oral numeric, written_max numeric, oral_max numeric, lesson_scores jsonb)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.written, s.oral, s.written_max, s.oral_max, s.lesson_scores from public.sessions s
+   where public.can_view_grades() and (p_ids is null or s.id = any(p_ids))
+$$;
+revoke all on function public.session_grades(uuid[]) from public, anon;
+grant execute on function public.session_grades(uuid[]) to authenticated;
+
+create or replace function public.students_written()
+returns table (id uuid, written numeric)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.written from public.students s where public.can_view_grades()
+$$;
+revoke all on function public.students_written() from public, anon;
+grant execute on function public.students_written() to authenticated;
+
+-- درجة الكتابي: يدخلها أو يغيّرها من له «عرض الدرجات والنتائج»
+create or replace function public.guard_students() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare wm numeric;
+begin
+  if not public.is_admin() and not public.db_owner_context() and (new.name, new.notes, new.active, new.cohort, new.created_by)
+     is distinct from (old.name, old.notes, old.active, old.cohort, old.created_by) then
+    raise exception 'تعديل بيانات الطلاب للحساب الرئيسي فقط';
+  end if;
+  if new.written is distinct from old.written and not public.db_owner_context() and not public.can_view_grades() then
+    raise exception 'درجة الكتابي يدخلها من له صلاحية «عرض الدرجات والنتائج»';
+  end if;
+  select written_max into wm from public.settings where id = 1;
+  if new.written is not null and (new.written < 0 or (wm is not null and new.written > wm)) then
+    raise exception 'درجة الكتابي يجب أن تكون بين 0 و%', wm;
+  end if;
+  return new;
+end $$;
+
+-- سجل النتائج، والشهادات، وتسليمات الاختبار الكتابي (فيها التصحيح والدرجة): للمصحّح وحده
+drop policy if exists ex_read on public.grade_log;
+create policy ex_read on public.grade_log for select to authenticated using (public.can_view_grades());
+drop policy if exists ex_read on public.certificates;
+create policy ex_read on public.certificates for select to authenticated using (public.can_view_grades());
+drop policy if exists ex_cert on public.certificates;
+create policy ex_cert on public.certificates for insert to authenticated with check (public.can('certs') and public.can_view_grades() and
+  (session_id is null or exists (select 1 from public.sessions s where s.id = session_id and s.status = 'graded')));
+drop policy if exists ex_cert_del on public.certificates;
+create policy ex_cert_del on public.certificates for delete to authenticated using (public.can('certs') and public.can_view_grades());
+drop policy if exists ws_read on public.written_submissions;
+create policy ws_read on public.written_submissions for select to authenticated using (public.can_view_grades());
+drop policy if exists ws_upd on public.written_submissions;
+create policy ws_upd on public.written_submissions for update to authenticated using (public.can('sessions') and public.can_view_grades()) with check (public.can('sessions') and public.can_view_grades());
+drop policy if exists ws_del on public.written_submissions;
+create policy ws_del on public.written_submissions for delete to authenticated using (public.can('sessions') and public.can_view_grades());
+do $$ declare src text; begin
+  select pg_get_functiondef('public.written_approve(uuid, jsonb)'::regprocedure) into src;
+  if position('can_view_grades' in src) = 0 then
+    src := replace(src, 'if not public.can(''sessions'') then raise exception ''ليست لك صلاحية اعتماد التصحيح''; end if;',
+                        'if not public.can(''sessions'') or not public.can_view_grades() then raise exception ''اعتماد التصحيح يحتاج صلاحية «عرض الدرجات والنتائج»''; end if;');
+    if position('can_view_grades' in src) = 0 then raise exception 'تعذّر تحديث written_approve'; end if;
+    execute src;
+  end if;
+end $$;
+
 -- ───────────── المدير الأول ─────────────
 -- غيّر البريد إلى بريد حسابك الذي أنشأته في Authentication ← Users
 insert into public.examiners (user_id, display_name, is_admin)
