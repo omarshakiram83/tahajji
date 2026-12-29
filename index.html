@@ -38,6 +38,8 @@ a.card:hover, .card.multi:hover{border-color:var(--red); box-shadow:0 6px 20px r
 .card .pages a{color:#fff; background:var(--green); border-radius:999px; padding:.15em .9em; text-decoration:none;
   font-size:clamp(15px, 1.5vw, 20px)}
 .card .pages a:hover{background:var(--red)}
+.card.intro{grid-column:1/-1; min-height:clamp(80px, 13vh, 150px)}
+.card.intro .b{color:#263a86; font-size:clamp(30px, 4.6vw, 60px); line-height:1.5}
 .card.soon{opacity:.45; box-shadow:none; background:#faf6ec}
 .card.soon .t{color:#8a8070}
 #err{display:none; text-align:center; color:var(--red); font-size:20px}
@@ -49,11 +51,17 @@ a.card:hover, .card.multi:hover{border-color:var(--red); box-shadow:0 6px 20px r
   <div id="list"></div>
   <p id="err">ملف الدروس lessons.js غير موجود بجانب هذه الصفحة.</p>
 </main>
-<script src="lessons.js?v=52f36dde"></script>
+<script src="lessons.js?v=6a1c9921"></script>
 <script>
 const L = window.TAHAJJI_LESSONS, list = document.getElementById('list');
 if (!Array.isArray(L)) document.getElementById('err').style.display = 'block';
-else L.forEach(l => {
+else {
+const V0 = f => f + (window.LESSON_V && LESSON_V[f] ? '?v=' + LESSON_V[f] : '');
+if (window.TAHAJJI_INTRO) {   // صفحة البسملة قبل الدرس الأول
+  const c = document.createElement('a'); c.className = 'card intro'; c.href = V0(TAHAJJI_INTRO.file);
+  const b = document.createElement('span'); b.className = 'b'; b.textContent = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ'; c.append(b); list.append(c);
+}
+L.forEach(l => {
   const pages = l.pages || [];
   const c = document.createElement(pages.length === 1 ? 'a' : 'div');
   c.className = 'card' + (pages.length ? (pages.length > 1 ? ' multi' : '') : ' soon');
@@ -66,6 +74,7 @@ else L.forEach(l => {
     c.append(w); }
   list.append(c);
 });
+}
 </script>
 </body>
 </html>
