@@ -437,7 +437,7 @@ if (sounds.some(Boolean) || titleSound || steps.length) {
 /* التنقل بين الدروس: القائمة في lessons.js بجانب الصفحة (إن لم توجد يختفي التنقل) */
 (function(){
   const L = window.TAHAJJI_LESSONS; if (!Array.isArray(L)) return;
-  const pages = window.TAHAJJI_INTRO ? [window.TAHAJJI_INTRO] : []; L.forEach(l => (l.pages || []).forEach(p => pages.push(p)));   // صفحة البسملة قبل الدرس الأول
+  const pages = []; L.forEach(l => (l.pages || []).forEach(p => pages.push(p)));
   const me = CFG.file || decodeURIComponent(location.pathname.split('/').pop());
   const i = pages.findIndex(p => p.file === me);
   const set = (id, p) => { const a = document.getElementById(id);

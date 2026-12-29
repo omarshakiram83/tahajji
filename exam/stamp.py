@@ -4,7 +4,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 ver = lambda f: hashlib.md5(open(f, 'rb').read()).hexdigest()[:8]
 # رقم نسخة لكل صفحة درس، حتى يُحمَّل الدرس بعد تعديله لا نسخته القديمة من ذاكرة المتصفح
 import glob, json
-lv = {os.path.basename(f): ver(f) for f in sorted(glob.glob('../lesson*.html')) + ['../basmala.html']}
+lv = {os.path.basename(f): ver(f) for f in sorted(glob.glob('../lesson*.html'))}
 L = open('../lessons.js', encoding='utf-8').read()
 L = re.sub(r'\n?/\* LESSON_V \*/.*\Z', '', L, flags=re.S).rstrip() + '\n/* LESSON_V */ window.LESSON_V = ' + json.dumps(lv) + ';\n'
 open('../lessons.js', 'w', encoding='utf-8').write(L)
